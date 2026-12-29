@@ -558,8 +558,13 @@ let n=slot(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:run.sets[
 let target=isRep(k)?repControl(i,r?.target??p.target):type==='breaks'?'<div class="staticGoal"><span class="metricName">Goal</span>60 seconds</div>':''
 if(type==='distance')target=bikeField(i,true,r?.unit??db.unit,r?.distanceTarget??bikeGoal(db.unit))
 let lap=lapAt(i)
-let info='All stations'
-let top=ib('quickMenu()','menu','Menu')+(browsing!=null?'<strong class="context">'+(i<=n?'Earlier set':'Preview')+(lap===lapAt(n+Number(upNext()))?'':' · Lap '+lap)+'</strong>':btn('overview()',icon('grid',15)+' &nbsp; '+info,'middle'))+ib('progress()','chart','Progress')
+const nav=browsing!=null
+ ? '<strong class="context">'+(i<=n?'Earlier set':'Preview')+(lap===lapAt(n+Number(upNext()))?'':' · Lap '+lap)+'</strong>'
+ : btn('overview()',icon('grid',15)+' &nbsp; All stations','middle')
+const menu=ib('quickMenu()','menu','Menu'),chart=ib('progress()','chart','Progress')
+const top=readyOnly()?menu+nav+chart:
+ '<div class="workTools">'+menu+chart+'</div>'+nav+
+ btn('finishBox()',icon('finish',16)+'Finish','finishWorkout','aria-label="Finish workout"')
 const infoPin=stackInfo(k,l)
 let pin=type==='pin'?'<label class="pinField" data-band="'+infoPin.band+'"><span class="pinBadge"><input type="text" aria-label="Pin number" inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" value="'+(l??1)+'" onfocus="this.select()" onclick="this.select()" oninput="typePin(this,'+i+')" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onblur="this.value=this.dataset.valid??this.defaultValue"><span>Pin</span></span><span class="metricName">Weight</span><small class="pinWeight">'+infoPin.weight+'</small></label>':''
 let controls=loaded(k)?`<div class="step">${btn('changeLoad(-1,'+i+')','−','','aria-label="Lower load"')} ${pin} ${btn('changeLoad(1,'+i+')','+','','aria-label="Raise load"')}</div>`:''
@@ -1049,7 +1054,7 @@ setInterval(()=>{if(screen==='work'&&!document.hidden)clock()},40)
 window.addEventListener('resize',()=>{if(screen==='work')belt();positionPanel()})
 function finishBox(){
 let count=[...(run.retained||[]),...Object.values(run.sets)].filter(r=>r.value!=null).length
-show('Finish workout?', '<div class="card">'+duration(elapsed()+(run.rewound||0))+' elapsed · '+count+' sets logged</div>'+btn('finish()','Save workout','primary')+btn('closeBox()','Keep going','secondary'),'quickMenu')
+show('Finish workout?', '<div class="card">'+duration(elapsed()+(run.rewound||0))+' elapsed · '+count+(count===1?' set':' sets')+' logged</div>'+btn('finish()','Save workout','primary')+btn('closeBox()','Keep going','secondary'),'quickMenu')
 }
 function discard(){if(confirm('Discard this workout and its entries?')){run=db.active=null;save();home()}}
 function finish(){

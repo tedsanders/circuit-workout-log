@@ -641,3 +641,15 @@ footer:has(.changing) #counter{color:var(--sun)}
 #work .editLast .resultName strong{display:flex;align-items:center;gap:7px}
 #work .editLast .stationId{color:var(--rose-ink);background:var(--rose)}
 @media(max-height:640px){#work .machine[aria-label="Upcoming station"] .details h2:before{line-height:13px}}
+
+#work .workTools{display:flex;flex-shrink:0}
+#work header .finishWorkout{
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ flex:0 0 84px;color:var(--accent);font-size:16px;font-weight:700
+}
+#work header .finishWorkout:active{background:var(--light)}
+@media(max-width:360px){
+ #work .workTools button{min-width:40px;width:40px}
+ #work header .finishWorkout{flex-basis:80px}
+ #work header .context{font-size:13px;text-align:center}
+}
