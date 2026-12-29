@@ -47,7 +47,7 @@ dialog{width:min(94vw,418px);max-height:89dvh;overflow:auto;color:inherit;backgr
 #work button{touch-action:pan-y pinch-zoom}
 .stationPage{display:flex;flex-direction:column;position:relative;width:100%;height:100%;background:var(--paper)}
 .swipePreview{position:absolute;inset:0;pointer-events:none}
-.machine{background:var(--paper);padding:4px var(--pad) 10px;flex:none;border-bottom:1px solid var(--line)}
+.machine{background:var(--paper);padding:4px var(--pad) 10px;flex:none}
 .machine .station{height:var(--photo);margin:3px 0 0;grid-template-rows:minmax(0,1fr)}
 .machine .details{gap:6px;min-height:0}
 .machine .details h2{font-size:clamp(20px,5.8vw,26px)}
@@ -65,7 +65,7 @@ dialog{width:min(94vw,418px);max-height:89dvh;overflow:auto;color:inherit;backgr
 .completed .grid .on.hard{background:#802d27}
 .completed small,.completed .link,.completed .ico{color:#893d38}
 .previous,.activeEntry .stats{height:var(--summary);flex:none;display:flex;align-items:center;border-top:none}
-.previous{gap:12px;border-bottom:1px solid #e9c7c3}
+.previous{gap:12px}
 .previous img{width:46px;height:54px;object-fit:cover;border-radius:9px}
 .previous small{font-size:14px;font-weight:650}
 .previous h3{font-size:19px;letter-spacing:-.4px}
@@ -283,7 +283,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .entry:has(.bikeSmile){flex:1 1 0;min-height:0;display:grid;place-items:center;grid-template: minmax(0,1fr) / minmax(0,1fr);padding:0}
 .bikeSmile{width:100%;height:100%;max-width:358px;max-height:358px;pointer-events:none}
 
-.lapGraph{height:var(--summary);flex:none;border-bottom:1px solid var(--line);display:grid;place-items:center}
+.lapGraph{height:var(--summary);flex:none;display:grid;place-items:center}
 .lapGraph svg{width:100%;height:100%;min-height:0;display:block;overflow:visible}
 .lapGraph{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 #plots{grid-template-columns:minmax(0,1fr)}
@@ -368,7 +368,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #phone,#phone :not(button),#modal,#modal :not(button){border-radius:0!important}
 #phone{box-shadow:none}
 #work .machine{padding:0!important}
-#work .machine header{margin:0;padding:0 5px;height:48px;border-bottom:1px solid var(--line)}
+#work .machine header{margin:0;padding:0 5px;height:48px}
 #work .machine .station{margin:0;gap:0;grid-template-columns:35% minmax(0,1fr);height:calc(var(--photo) + 12px)}
 #work .machine .details{--inset:12px;padding:0;grid-template-rows:minmax(0,1fr) 50px 12px 50px;position:relative}
 #work .machine .details h2,#work .machine .details .pair{align-self:center;margin:0 var(--inset)}
@@ -382,7 +382,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .activeEntry,#work .completed{padding:0}
 #work .lapGraph,#work .previous{padding:0 12px}
 #work .entry:not(:has(.bikeSmile)){margin:auto 0 0;padding:0}
-#work .entry .label{margin:0;min-height:36px;padding:0 12px;border-top:1px solid var(--line)}
+#work .entry .label{margin:0;min-height:36px;padding:0 12px}
 #work .entry .grid,#work .entry .ride{padding:0 8px 8px;gap:6px}
 #work .entry .grid button{border-radius:10px}
 #work .entry .ratings button{min-height:clamp(64px,8.6dvh,82px)}
@@ -413,7 +413,6 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .entry .grid:not(.ratings) button{height:100%}
 #work .lapGraph{height:calc(var(--summary) + clamp(0px, 100dvh - 805px, 18px))}
 #work .entry .grid button{border-radius:10px}
-#work .entry .label:first-child{border-top:0}
 #work .machine .details>.step,#work .machine .goalRow,.machine .goalRow .step{height:100%;min-height:0}
 #work .previous{height:calc(var(--summary) + clamp(0px,100dvh - 805px,18px))}
 #work .entry:has(.ride){display:flex;flex-direction:column;flex:1}
@@ -424,7 +423,6 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .machine .details{--inset:var(--side);grid-template-rows:minmax(0,1fr) var(--adjust-size) 12px var(--adjust-size)}
 #work .machine .details>.step,#work .machine .goalRow:not(:empty){margin-inline:var(--side)}
 #work .machine .details>.step::before,#work .machine .goalRow:not(:empty)::before{inset:-6px calc(-1 * var(--side));background:var(--tile)}
-#work .machine .details>.step::before{border-top:1px solid var(--tile-rule)}
 #work .machine.upcoming .details{--tile:#ffead4;--tile-rule:#efd3b8}
 #work .machine .details h2{font-size:var(--title-size);font-weight:700;margin-inline:var(--side);text-wrap:pretty}
 #work .machine .step .metricName,#work .machine .staticGoal .metricName,#work .entry .label,#modal .stationOptions label{
@@ -493,7 +491,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .stationId{display:grid;place-items:center;width:1.52em;height:1.52em;flex:none;background:var(--orange);font-weight:750;letter-spacing:-.035em;color:#302016;font-size:.89em}
 #work .stationText{min-width:0;text-wrap:balance}
 #work .previous .stationId,#work .historyPage .stationId{color:var(--rose-ink);background:var(--rose)}
-#work .previous{gap:12px;background:var(--rose-tile);border-bottom:1px solid var(--rose-rule)}
+#work .previous{gap:12px;background:var(--rose-tile)}
 #work .previous h3{font-size:20px;letter-spacing:-.03em;line-height:1.08;margin-top:4px}
 #work .previous small,#work .completed .entry .label,#work .completed small,#work .completed .link,#work .historyPage .context{color:var(--rose-ink)}
 #work .completed,#work .historyPage{--tile:var(--rose-tile);--tile-rule:var(--rose-rule);--small-label:var(--rose-ink);--line:var(--rose-rule)}
@@ -608,7 +606,6 @@ footer:has(.changing) #counter{color:var(--sun)}
 #work .resultName strong{display:block;color:#43242e;font-size:clamp(16px,4.6vw,21px);line-height:1.12;letter-spacing:-.025em}
 #work .resultName small{font-size:13px;display:block;margin-bottom:4px}
 #work .resultAmount{font-size:clamp(15px,4.3vw,19px);font-weight:700;display:flex;align-items:center;gap:4px;padding:12px 8px;background:#fffafb;box-shadow:0 0 0 1px var(--rose-rule)}
-#work .resultSummary .label{border-top:1px solid var(--rose-rule)!important}
 #work .editLast:active{background:var(--rose-tile)}
 @media(max-height:640px){#work .editLast{gap:6px;padding-block:3px}#work .editLast img{height:44px}#work .resultAmount{padding:7px 5px}}
 #work .machine .details h2{position:relative;padding-top:12px}
