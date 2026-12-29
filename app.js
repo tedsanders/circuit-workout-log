@@ -711,7 +711,7 @@ function panels(preview=null,browsing=view){
 let n=slot(),i=browsing??n,k=(!upNext()?preview:null)??current(i),id=idOf(k),p=pref(k),r=preview&&!upNext()?null:run.sets[i],l=r?r.load:loadFor(k),type=types[id],t=elapsed()%75
 let switching=browsing==null&&(t>=60)
 let head=machinePanel(switching?n+1:i,switching,preview,browsing)
-let body='',value=r?.value,rate=r?.rating
+let body='',value=r?.value
 if(isRep(k)){
 let a=r?.target??p.target,low=Math.max(1,a-5),other=value!=null&&(repRange(value)?value!=='<'+low&&value!=='>'+a:value<low||value>a)
 body=`<div class="row label"><span>How many?${other?' · '+escapeText(value):''}</span>${value!=null?btn('clearSet()','Clear','link'):''}</div><div class="grid">${[btn('otherReps(0)','&lt;'+low,value==='<'+low?'on':''),
@@ -723,7 +723,8 @@ const u=r?.unit??db.unit
 body='<div class="row label"><span>How far?</span>'+(switching?'<small>Target '+(r?.distanceTarget??bikeGoal(u))+' '+u+'</small>':'')+'</div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
 }
 if(type!=='bike'){
-body+='<div class="row label"><span>How hard?</span><span class="nextTarget" role="status"></span></div><div class="grid ratings">'+['Easy','Good','Hard'].map(v=>btn("rateIt('"+v+"')",effortLabel(v),(v==='Hard'?'hard ':'')+(rate===v?'on':''),'aria-pressed="'+(rate===v)+'"')).join('')+'</div>'
+ const controls=effortButtons(k,i)
+ body+='<div class="row label"><span>How hard?</span></div><div class="grid ratings">'+controls+'</div>'
 }
 
 
@@ -918,7 +919,7 @@ function typePin(field,n){
  field.dataset.valid=String(v)
  writeLoad(n,k,v)
  refreshPin(field,k,v)
-
+ refreshEffort(field,n)
  refreshGraph(field,n)
 }
 function changeLoad(d,n=view??slot()){
@@ -936,7 +937,6 @@ save();if(render){
    draw()
    advanceEntry(n)
   }else draw()
-  if(r?.manual&&r.value==null)showNextTarget(run.sets[n])
  }
 }
 function rateIt(v){
@@ -944,7 +944,7 @@ function rateIt(v){
  if(types[idOf(k)]==='bike')return
  let r=keepSet(n,k)
  r.rating=r.rating===v?null:v;r.manual=true; if(idOf(k)===12&&r.rating&&r.value==null)r.value=r.distanceTarget??bikeGoal(r.unit)
- save();draw();showNextTarget(r)
+ save();draw()
 }
 function clearSet(){let r=run.sets[view??slot()];if(r){r.value=null;r.manual=false;r.rating=null;delete r.fivePlus}save();draw()}
 function otherReps(high){
@@ -981,7 +981,7 @@ function bikeInput(field,n,goal){
  field.dataset.valid=String(+raw)
  bikeWrite(n,goal,+raw)
  refreshGraph(field,n)
- if(goal){if(n===(view??slot())&&run.sets[n]?.value==null){const dist=field.closest('.stationPage')?.querySelector('.entry .ride input');if(dist){dist.defaultValue=dist.value=String(+raw);delete dist.dataset.valid}}}
+ if(goal){refreshEffort(field,n);if(n===(view??slot())&&run.sets[n]?.value==null){const dist=field.closest('.stationPage')?.querySelector('.entry .ride input');if(dist){dist.defaultValue=dist.value=String(+raw);delete dist.dataset.valid}}}
 }
 function bikePress(n,goal,d){
  const r=run.sets[n],u=r?.unit??db.unit,t=r?.distanceTarget??bikeGoal(u)
@@ -1011,17 +1011,25 @@ function nextTarget(r){
   return {from:r.target,to:clamp(r.target+d,5,40),unit:'reps'}
  }
 }
-function showNextTarget(r){
- if(!r?.rating||r.value==null||r.n!==(view??slot()))return
- const first=loggedSets().filter(a=>a.key===r.key).sort((a,b)=>a.n-b.n)[0]
- if(first!==r)return
- const target=nextTarget(r),label=$('work').querySelector('.stationPage .nextTarget')
- if(!target||!label)return
- const {from,to,unit}=target
- const arrow=to>from?'\u2197':to<from?'\u2198':'\u2192'
- const value=unit==='pin'?'Pin '+to:to+' '+unit
- label.textContent='Next workout '+arrow+' '+value
- setTimeout(()=>label.textContent='',3000)
+function effortButtons(k,n){
+ const r=run.sets[n]??{key:k,load:loadFor(k),target:pref(k).target,unit:db.unit}
+ const earlier=loggedSets().some(a=>a.key===k&&a.n<n)
+ return ['Easy','Good','Hard'].map(v=>{
+  const target=!earlier&&nextTarget({...r,rating:v})
+  const selected=r.rating===v
+  let label=effortLabel(v),attrs='aria-pressed="'+selected+'"'
+  if(target){
+   const direction=Math.sign(target.to-target.from)
+   label+='<svg class="effortArrow" aria-hidden="true" viewBox="0 0 24 24"><path transform="rotate('+(-45*direction)+' 12 12)" d="M3 12H21M14 5L21 12L14 19"/></svg>'
+   attrs+=' aria-label="'+(v==='Good'?v:'Too '+v.toLowerCase())+', next workout '+['decrease','maintain','increase'][direction+1]+'"'
+  }
+  return btn("rateIt('"+v+"')",label,(v==='Hard'?'hard ':'')+(selected?'on':''),attrs)
+ }).join('')
+}
+function refreshEffort(field,n){
+ if(n!==(view??slot()))return
+ const row=field.closest('.stationPage')?.querySelector('.ratings')
+ if(row)row.innerHTML=effortButtons(current(n),n)
 }
 
 function toggleClock(){if(drag)return;rememberPaint();if(run.ready){run.ready=false;run.date=Date.now();stayAwake()}run.t=elapsed();run.inkCursor=run.t;run.started=run.started==null?Date.now():null;save();draw()}
