@@ -357,7 +357,7 @@ function rememberFinished(n){
 }
 function loadFor(k){if(!loaded(k))return null;return (Object.hasOwn(run.loads,k)?run.loads[k]:pref(k).load)??defaultLoad(k)}
 if(run)for(const r of Object.values(run.sets))r.load??=loadFor(r.key)
-const effortColors={Easy:'#138461',Good:'#e58a0c',Hard:'#c6343e',Unrated:'#858583'}
+const effortColors={Easy:'#138461',Good:'#2864b8',Hard:'#c6343e',Unrated:'#858583'}
 function lapSeries(k,lap,n=null,unit=db.unit){
  const compact=n!=null,rows=compact?db.sessions.slice(-7):db.sessions
  function point(sets,date,today=false){
@@ -646,7 +646,7 @@ function restoreEntry(){
  if(!upNext()||!resultOpen(slot())||view!=null)return
  const panel=$('work').querySelector('.resultPanel')
  if(!panel)return
- const offset=slideState?.panel===panel?Math.max(0,panel.getBoundingClientRect().left-$('work').getBoundingClientRect().left):0
+ const offset=slideState?.panel===panel?Math.max(0,slideState.moving.getBoundingClientRect().left-$('work').getBoundingClientRect().left):0
  resultState.shown=false
  draw('bottom',-1,offset)
 }
@@ -785,15 +785,34 @@ old.inert=true;old.setAttribute('aria-hidden','true')
 Object.assign(old.style,{position:'absolute',top:fresh.offsetTop+'px',left:'0',width:'100%',height:fresh.offsetHeight+'px',margin:'0',pointerEvents:'none',zIndex:3})
 if(part==='top')fresh.parentElement.append(old);else root.append(old)
 const slide=(el,from,to)=>el.animate([{transform:'translateX('+from+'px)'},{transform:'translateX('+to+'px)'}],opt)
+// History belongs to the station above. Only the entry controls travel sideways.
+const graph=part==='bottom'&&fresh.querySelector('.lapGraph')
+const reversing=part==='bottom'&&direction<0&&old.querySelector('.lapGraph')
+function slideHistory(chart,reverse=false){
+ const hidden={transform:'translateY(-100%)',clipPath:'inset(100% 0 0 0)',zIndex:4}
+ const start=reverse?Math.min(100,offset/width*100):0
+ const visible={transform:'translateY(-'+start+'%)',clipPath:'inset('+start+'% 0 0 0)',zIndex:4}
+ chart.animate(reverse?[visible,hidden]:[hidden,visible],{...opt,fill:reverse?'forwards':'none'})
+}
 if(arrived&&old.querySelector?.('.resultSummary')&&fresh.querySelector?.('.entry')){
    const entry=old.querySelector('.resultSummary'),newEntry=fresh.querySelector('.entry')
    old.style.background='transparent';old.querySelector('.lapGraph,.nextSmile')?.style.setProperty('visibility','hidden')
    slideState={outgoing:entry,previous:n-1};slide(entry,0,-width).onfinish=()=>{if(slideState?.outgoing===entry)slideState=null;old.remove()}
    slide(newEntry,width,0).onfinish=e=>e.target.cancel()
   }else{
-  if(part==='bottom'&&direction===1&&!upNext()&&n>0)slideState={outgoing:old,previous:n-1};slide(old,offset,-direction*width).onfinish=()=>{if(slideState?.outgoing===old)slideState=null;old.remove()}
-const incoming=slide(fresh,direction*width+offset,0)
-if(part==='bottom'&&direction===1&&resultOpen(n))slideState={panel:fresh}
+   if(part==='bottom'&&direction===1&&!upNext()&&n>0)slideState={outgoing:old,previous:n-1}
+   let outgoing=old,moving=fresh
+   if(graph){
+    slideHistory(graph)
+    moving=fresh.querySelector('.resultSummary')||fresh.querySelector('.entry')
+   }else if(reversing){
+    old.style.background='transparent'
+    outgoing=old.querySelector('.resultSummary')
+    slideHistory(reversing,true)
+   }
+   slide(outgoing,offset,-direction*width).onfinish=()=>{if(slideState?.outgoing===old)slideState=null;old.remove()}
+   const incoming=slide(moving,direction*width+offset,0)
+   if(part==='bottom'&&direction===1&&resultOpen(n))slideState={panel:fresh,moving}
   incoming.onfinish=()=>{if(slideState?.panel===fresh)slideState=null;incoming.cancel()}
   }
 }
