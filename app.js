@@ -471,11 +471,11 @@ function work(){
 drag=null;closeBox();screen='work'
 phone.innerHTML=`<div class="timerBar"><header class="row" id="workNav">
  ${ib('quickMenu()','menu','Menu')}
- <div class="clockReadout"><b id="counter"></b><strong id="lapContext"></strong></div>
+ <div class="clockReadout"><b id="counter"></b><strong id="lapContext" hidden></strong></div>
  <div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg> ${btn('finishBox()',icon('finish',18)+'Finish','finishWorkout','aria-label="Finish workout"')}<button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button>
 
 </header>
-<div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div></div>
+<div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div><div id="lapLabels"></div></div>
 </div><main id="work"></main>`
 draw();bindSwipe($('work'));stayAwake()
 let tr=$('track')
@@ -766,8 +766,8 @@ const arriving=part==='top'&&!lastPhase&&t>=60&&view==null
 const root=$('work'),sel=part==='top'?'.machine .station':part==='bottom'?'.stationPage > section:last-child':'.stationPage'
 const origin=arriving?movingTitle(root):null
  const old=part&&root.firstElementChild&&root.querySelector(sel)
-const shown=view??(n+Number(t>=60))
-$('lapContext').textContent=(view==null?'':(shown<=n?'Past':'Preview')+' \u00b7 ')+'Lap '+lapAt(shown)
+$('lapContext').hidden=view==null
+if(view!=null)$('lapContext').textContent=(view<=n?'Past':'Preview')+' \u00b7 Lap '+lapAt(view)
 $('workNav').querySelector('.finishWorkout').hidden=readyOnly()||live()||view!=null
 root.innerHTML=panels()
 $('backLive').hidden=view==null
@@ -1029,22 +1029,22 @@ function visitLines(){
   if(skipped(r.n))continue
   const id=idOf(r.key)
   const tag=r.n+'-'+id
-  if(visits.has(tag)||((r.value!=null||r.rating)&&r.n*75<=elapsed()))visits.set(tag,{id,i:r.n,rating:r.rating})
+  if(visits.has(tag)||((r.value!=null||r.rating)&&r.n*75<=elapsed()))visits.set(tag,{id,i:r.n,rating:r.rating,lap:r.lap})
  }
  return [...visits.values()].sort((a,b)=>a.i-b.i)
 }
-function strokes(visits,id,n,locked){
+function strokes(visits,id,n,locked,laps){
  const lines=visits.filter(v=>v.id===id)
  const active=locked&&!skipped(n)&&(live()||lines.some(v=>v.i===n))
- const rows=lines.filter(v=>!active||v.i!==n).slice(active?-5:-6)
- if(active)rows.push({rating:run.sets[n]?.rating,active:true})
- const count=rows.length
- const marks=rows.map(v=>{
-  const tone=['Easy','Good','Hard'].includes(v.rating)?v.rating:'Unrated'
-  return '<i class="'+tone+'"'+(v.active?' id="wetInk"':'')+'></i>'
+ if(active&&!lines.some(v=>v.i===n))lines.push({i:n,lap:lapAt(n),rating:run.sets[n]?.rating})
+ const marks=laps.map(lap=>{
+  const bars=lines.filter(v=>v.lap===lap).map(v=>{
+   const tone=['Easy','Good','Hard'].includes(v.rating)?v.rating:'Unrated'
+   return '<i class="'+tone+'"'+(active&&v.i===n?' id="wetInk"':'')+'></i>'
+  }).join('')
+  return '<span>'+bars+'</span>'
  }).join('')
- const size=count<=3?4:count<=4?2:1
- return '<div class="strokes" aria-hidden="true" data-station="'+id+'" style="--thickness:'+size+'px;--spacing:'+(count>3?1:2)+'px;width:calc(80% - 2px)">'+marks+'</div>'
+ return '<div class="strokes" aria-hidden="true" data-station="'+id+'">'+marks+'</div>'
 }
 
 function numberedTitle(k){
@@ -1054,7 +1054,12 @@ function belt(){
  const n=slot(),s=scale(),transition=upNext(),index=db.order.indexOf(at(n+1)),focus=n+Number(transition)
 
 
+ const lap=lapAt(n)
+ const laps=Array.from({length:Math.min(lap,6)},(_,i)=>Math.max(1,lap-5)+i)
  const visits=visitLines()
+ for(const v of visits)v.lap??=lapAt(v.i)
+ $('lapLabels').innerHTML=laps.map(j=>'<span'+(j===lap?' aria-current="true"':'')+'>Lap '+j+'</span>').join('')
+ $('track').style.setProperty('--laps',laps.length)
  if(view!=null)$('returnStation').textContent=title(current(focus))
  $('track').className=transition?'changing':''
  function segment(k,j,buffer=false){
@@ -1063,7 +1068,7 @@ function belt(){
   const selected=!buffer&&view!=null&&view===j?' inspected':''
   const visible=active&&!transition
   const label=visible?'<span id="runningTitle">'+title(k)+'</span>':past?'<span class="pastId">'+stationNumber(k)+'</span>':title(k)
-  return '<div class="seg '+state+selected+(j<0?" beforeStart":"")+'" style="width:'+75*s+'px"><b '+(visible?'id="liveBar" ':rest?'id="pastBar" ':past?'id="olderBar" ':'')+'aria-label="'+escapeText(title(k))+'">'+label+'</b><div class="rest '+(rest?'active':'')+'">15 s</div>'+strokes(visits,idOf(k),n,!buffer&&j===n)+'</div>'
+  return '<div class="seg '+state+selected+(j<0?" beforeStart":"")+'" style="width:'+75*s+'px"><b '+(visible?'id="liveBar" ':rest?'id="pastBar" ':past?'id="olderBar" ':'')+'aria-label="'+escapeText(title(k))+'">'+label+'</b><div class="rest '+(rest?'active':'')+'">15 s</div>'+strokes(visits,idOf(k),n,!buffer&&j===n,laps)+'</div>'
  }
  let queue=''
  for(let j=-3;j<=5;j++)queue+=segment(j<0?key(db.order[mod(index+j)]):current(n+1+j),n+1+Math.max(0,j),j<0)
