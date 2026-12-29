@@ -188,13 +188,13 @@ function show(h,body,kind='',back='closeBox()'){
  modal.scrollTop=0
  $('track').inert=true
  $('work').inert=true
- $('workNav').inert=true
+ for(const button of phone.querySelectorAll('#workNav .ico,#workNav .finishWorkout'))button.inert=true
 }
 function closeBox(){
  if(modal.open)modal.close()
  if($('track'))$('track').inert=false
  if($('work'))$('work').inert=false
- if($('workNav'))$('workNav').inert=false
+ for(const button of phone.querySelectorAll('#workNav .ico,#workNav .finishWorkout'))button.inert=false
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.open)closeBox()})
 document.addEventListener('pointerdown',e=>{if(modal.open&&modal.className==='quickMenu'&&!modal.contains(e.target))closeBox()})
@@ -469,12 +469,12 @@ function refreshGraph(field,n){
 
 function work(){
 drag=null;closeBox();screen='work'
-phone.innerHTML=`<header id="workNav">
+phone.innerHTML=`<div class="timerBar"><header class="row" id="workNav">
  ${ib('quickMenu()','menu','Menu')}
- <strong class="context" id="lapContext"></strong>
- ${btn('finishBox()',icon('finish',16)+'Finish','finishWorkout','aria-label="Finish workout"')}
+ <div class="clockReadout"><b id="counter"></b><strong id="lapContext"></strong></div>
+ <div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg> ${btn('finishBox()',icon('finish',18)+'Finish','finishWorkout','aria-label="Finish workout"')}<button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button>
+
 </header>
-<div class="timerBar"><div class="row"><div><b id="counter"></b></div><div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg><button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button></div>
 <div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div></div>
 </div><main id="work"></main>`
 draw();bindSwipe($('work'));stayAwake()
@@ -767,8 +767,8 @@ const root=$('work'),sel=part==='top'?'.machine .station':part==='bottom'?'.stat
 const origin=arriving?movingTitle(root):null
  const old=part&&root.firstElementChild&&root.querySelector(sel)
 const shown=view??(n+Number(t>=60))
-$('lapContext').textContent=(view==null?'':(shown<=n?'Earlier set':'Preview')+' \u00b7 ')+'Lap '+lapAt(shown)
-$('workNav').querySelector('.finishWorkout').hidden=readyOnly()
+$('lapContext').textContent=(view==null?'':(shown<=n?'Past':'Preview')+' \u00b7 ')+'Lap '+lapAt(shown)
+$('workNav').querySelector('.finishWorkout').hidden=readyOnly()||live()||view!=null
 root.innerHTML=panels()
 $('backLive').hidden=view==null
 
@@ -1097,7 +1097,7 @@ $('counter').textContent=duration(Math.ceil(remaining))
 $('pause').style.setProperty('--remaining',(run.ready?1:remaining/(tr?15:60))+'turn')
 
 $('counter').className=run.ready?'ready':'';if(run.ready){$('counter').textContent='Ready';$('wave').style.display='none';return}
-let wave=!tr&&isRep(k)&&view==null
+let wave=live()&&!tr&&isRep(k)&&view==null
 $('wave').style.display=wave?'block':'none'
 let phase=t*reps/60
 
