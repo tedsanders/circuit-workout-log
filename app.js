@@ -715,7 +715,7 @@ body=`<div class="row label"><span>How many?${other?' · '+escapeText(value):''}
 body='<div class="row label"><span>Breaks</span>'+(value!=null?btn('clearSet()','Clear','link'):'')+'</div><div class="grid plank">'+[0,1,2,3,4,5].map(v=>{const chosen=value!=null&&Math.min(5,value)===v;return btn('record('+v+')',v===5?'5+':v,chosen?'on':'','aria-pressed="'+chosen+'"')}).join('')+'</div>'
 }else if(type==='distance'){
 const u=r?.unit??db.unit
-body='<div class="row label"><span>Distance ridden</span>'+(switching?'<small>Target '+(r?.distanceTarget??bikeGoal(u))+' '+u+'</small>':'')+'</div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
+body='<div class="row label"><span>How far?</span>'+(switching?'<small>Target '+(r?.distanceTarget??bikeGoal(u))+' '+u+'</small>':'')+'</div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
 }
 if(type!=='bike'){
 body+='<div class="row label"><span>How hard?</span></div><div class="grid ratings">'+['Easy','Good','Hard'].map(v=>btn("rateIt('"+v+"')",effortLabel(v)+changeCaption(k,i,l,v),(v==='Hard'?'hard ':'')+(rate===v?'on':''),'aria-pressed="'+(rate===v)+'"')).join('')+'</div>'
