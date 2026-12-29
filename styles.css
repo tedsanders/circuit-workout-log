@@ -25,7 +25,7 @@ header{min-height:44px}header button,.ico{min-width:42px}svg{vertical-align:midd
 .step{border-radius:13px;min-height:53px;gap:0}.step button{width:42px;font-size:23px}.step .value{flex:1;font-size:clamp(19px,5.6vw,26px);font-weight:700;white-space:nowrap;letter-spacing:-.6px}.value.empty{font-size:16px}
 .stats{display:flex;text-align:center;padding:10px 0;border-block:1px solid var(--line)}.stats div{flex:1}.stats div+div{border-left:1px solid var(--line)}.stats b{display:block;font-size:23px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.grid button{font-size:21px;min-height:clamp(46px,7.4dvh,72px);font-weight:550}
-.grid.ratings{grid-template-columns:repeat(3,1fr)}.ratings button{min-height:46px;font-size:16px;background:transparent;border:1px solid #d7c8b9}
+.grid.ratings{grid-template-columns:3fr 4fr 3fr}.ratings button{min-height:46px;font-size:16px;background:transparent;border:1px solid #d7c8b9}
 .grid button.on,.on{background:var(--accent);color:white}.ratings .on.hard{background:#8a321c}.hint{min-height:22px;font-size:13px;color:var(--muted)}
 .label{font-size:15px;font-weight:650;margin:9px 0 8px;min-height:24px}.label button{min-height:28px}.label small{font-size:13px}.entry{padding-bottom:3px}.entry .primary{margin:10px 0}
 .timerBar{flex:none;background:#262421;color:white;padding:calc(10px + env(safe-area-inset-top)) 0 6px;user-select:none}
