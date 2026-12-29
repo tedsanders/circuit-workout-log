@@ -177,7 +177,8 @@ function positionPanel(){
  if(!modal.open)return
  const area=$('work').getBoundingClientRect()
  const small=modal.className==='quickMenu'
- Object.assign(modal.style,{left:(area.left+(small?10:0))+'px',top:(area.top+(small?6:0))+'px',width:(small?Math.min(308,area.width-20):area.width)+'px',height:small?'auto':area.height+'px',maxHeight:(area.height-(small?12:0))+'px'})
+ const top=small?$('workNav').getBoundingClientRect().bottom+4:area.top
+ Object.assign(modal.style,{left:(area.left+(small?10:0))+'px',top:top+'px',width:(small?Math.min(308,area.width-20):area.width)+'px',height:small?'auto':area.height+'px',maxHeight:(area.bottom-top-(small?6:0))+'px'})
 }
 function show(h,body,kind='',back='closeBox()'){
  modal.className=kind
@@ -187,11 +188,13 @@ function show(h,body,kind='',back='closeBox()'){
  modal.scrollTop=0
  $('track').inert=true
  $('work').inert=true
+ $('workNav').inert=true
 }
 function closeBox(){
  if(modal.open)modal.close()
  if($('track'))$('track').inert=false
  if($('work'))$('work').inert=false
+ if($('workNav'))$('workNav').inert=false
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.open)closeBox()})
 document.addEventListener('pointerdown',e=>{if(modal.open&&modal.className==='quickMenu'&&!modal.contains(e.target))closeBox()})
@@ -466,7 +469,12 @@ function refreshGraph(field,n){
 
 function work(){
 drag=null;closeBox();screen='work'
-phone.innerHTML=`<div class="timerBar"><div class="row"><div><b id="counter"></b></div><div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg><button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button></div>
+phone.innerHTML=`<header id="workNav">
+ ${ib('quickMenu()','menu','Menu')}
+ <strong class="context" id="lapContext"></strong>
+ ${btn('finishBox()',icon('finish',16)+'Finish','finishWorkout','aria-label="Finish workout"')}
+</header>
+<div class="timerBar"><div class="row"><div><b id="counter"></b></div><div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg><button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button></div>
 <div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div></div>
 </div><main id="work"></main>`
 draw();bindSwipe($('work'));stayAwake()
@@ -590,15 +598,11 @@ function machinePanel(i,switching,preview=null,browsing=view){
 let n=slot(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:run.sets[i],l=r?r.load:loadFor(k),type=types[id]
 let target=isRep(k)?repControl(i,r?.target??p.target):type==='breaks'?'<div class="staticGoal"><span class="metricName">Goal</span>60 seconds</div>':''
 if(type==='distance')target=bikeField(i,true,r?.unit??db.unit,r?.distanceTarget??bikeGoal(db.unit))
-let lap=lapAt(i)
-const context=browsing==null?'Lap '+lap:(i<=n?'Earlier set':'Preview')+' · Lap '+lap
-const top=ib('quickMenu()','menu','Menu')+'<strong class="context">'+context+'</strong>'+
- (readyOnly()?'':btn('finishBox()',icon('finish',16)+'Finish','finishWorkout','aria-label="Finish workout"'))
 const infoPin=stackInfo(k,l)
 let pin=type==='pin'?'<label class="pinField" data-band="'+infoPin.band+'"><span class="pinBadge"><input type="text" aria-label="Pin number" inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" value="'+(l??1)+'" onfocus="this.select()" onclick="this.select()" oninput="typePin(this,'+i+')" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onblur="this.value=this.dataset.valid??this.defaultValue"><span>Pin</span></span><span class="metricName">Weight</span><small class="pinWeight">'+infoPin.weight+'</small></label>':''
 let controls=loaded(k)?`<div class="step">${btn('changeLoad(-1,'+i+')','−','','aria-label="Lower load"')} ${pin} ${btn('changeLoad(1,'+i+')','+','','aria-label="Raise load"')}</div>`:''
 
-let head='<header>'+top+'</header><div class="station"><div class="photo"><img alt="'+title(k)+'" src="'+photos[id]+'"></div><div class="details"><h2>'+numberedTitle(k)+'</h2><div class="goalRow">'+target+'</div>'+controls+'</div></div>'
+let head='<div class="station"><div class="photo"><img alt="'+title(k)+'" src="'+photos[id]+'"></div><div class="details"><h2>'+numberedTitle(k)+'</h2><div class="goalRow">'+target+'</div>'+controls+'</div></div>'
 if(choices[id]&&browsing==null){
 const options='<div class="pair"><b class="number">'+stationNumber(k)+'.</b>'+choices[id].map((name,j)=>btn('swapMode('+i+','+j+')',name,k===id+':'+j?'on':'soft')).join('')+'</div>'
 head=head.replace('<h2>'+numberedTitle(k)+'</h2>','').replace('<div class="details">','<div class="details dual">'+options)
@@ -762,6 +766,9 @@ const arriving=part==='top'&&!lastPhase&&t>=60&&view==null
 const root=$('work'),sel=part==='top'?'.machine .station':part==='bottom'?'.stationPage > section:last-child':'.stationPage'
 const origin=arriving?movingTitle(root):null
  const old=part&&root.firstElementChild&&root.querySelector(sel)
+const shown=view??(n+Number(t>=60))
+$('lapContext').textContent=(view==null?'':(shown<=n?'Earlier set':'Preview')+' \u00b7 ')+'Lap '+lapAt(shown)
+$('workNav').querySelector('.finishWorkout').hidden=readyOnly()
 root.innerHTML=panels()
 $('backLive').hidden=view==null
 
