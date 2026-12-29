@@ -171,6 +171,7 @@ function lapAt(n){
 function current(n){return run.sets[n]?.key||key(at(n))}
 const records=k=>db.sessions.flatMap(s=>s.sets.filter(r=>r.key===k&&r.value!=null&&(idOf(k)!=12||r.unit==db.unit)).map(r=>({...r,date:s.date})))
 function notice(msg){$('toast')?.remove();let t=document.createElement('div');t.id='toast';t.textContent=msg;phone.append(t);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.remove(),2600)}
+icons.review='M4 5H6M10 5H20M4 12H6M10 12H20M4 19H6M10 19H20'
 icons.menu='M3 6H21M3 12H21M3 18H21'
 function positionPanel(){
  if(!modal.open)return
@@ -202,7 +203,11 @@ function home(){
  if(!persistent)notice('Temporary session · storage unavailable')
 }
 function quickMenu(){
- const items=[['chart','Review this workout','review()']]
+ const items=[
+  ['grid','All stations','overview()'],
+  ['review','Review this workout','review()'],
+  ['chart','Progress','progress()']
+ ]
  if(!readyOnly())items.push(['finish','Finish workout','finishBox()'],['restart','Start over','discard()'])
  else items.push(['grid','Reorder stations','overview(true)'])
  items.push(['add','Add to home screen','help(1)'],['info','About','help(0)'],['down','Export history','closeBox();downloadData()'],['up','Import history',"closeBox();$('upload').click()"])
@@ -461,9 +466,9 @@ function refreshGraph(field,n){
 
 function work(){
 drag=null;closeBox();screen='work'
-phone.innerHTML=`<main id="work"></main><footer><div class="row"><div><b id="counter"></b></div><div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg><button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button></div>
+phone.innerHTML=`<div class="timerBar"><div class="row"><div><b id="counter"></b></div><div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg><button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button></div>
 <div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div></div>
-</footer>`
+</div><main id="work"></main>`
 draw();bindSwipe($('work'));stayAwake()
 let tr=$('track')
 tr.onpointerdown=e=>{
@@ -586,13 +591,9 @@ let n=slot(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:run.sets[
 let target=isRep(k)?repControl(i,r?.target??p.target):type==='breaks'?'<div class="staticGoal"><span class="metricName">Goal</span>60 seconds</div>':''
 if(type==='distance')target=bikeField(i,true,r?.unit??db.unit,r?.distanceTarget??bikeGoal(db.unit))
 let lap=lapAt(i)
-const nav=browsing!=null
- ? '<strong class="context">'+(i<=n?'Earlier set':'Preview')+(lap===lapAt(n+Number(upNext()))?'':' · Lap '+lap)+'</strong>'
- : btn('overview()',icon('grid',15)+' &nbsp; All stations','middle')
-const menu=ib('quickMenu()','menu','Menu'),chart=ib('progress()','chart','Progress')
-const top=readyOnly()?menu+nav+chart:
- '<div class="workTools">'+menu+chart+'</div>'+nav+
- btn('finishBox()',icon('finish',16)+'Finish','finishWorkout','aria-label="Finish workout"')
+const context=browsing==null?'Lap '+lap:(i<=n?'Earlier set':'Preview')+' · Lap '+lap
+const top=ib('quickMenu()','menu','Menu')+'<strong class="context">'+context+'</strong>'+
+ (readyOnly()?'':btn('finishBox()',icon('finish',16)+'Finish','finishWorkout','aria-label="Finish workout"'))
 const infoPin=stackInfo(k,l)
 let pin=type==='pin'?'<label class="pinField" data-band="'+infoPin.band+'"><span class="pinBadge"><input type="text" aria-label="Pin number" inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" value="'+(l??1)+'" onfocus="this.select()" onclick="this.select()" oninput="typePin(this,'+i+')" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onblur="this.value=this.dataset.valid??this.defaultValue"><span>Pin</span></span><span class="metricName">Weight</span><small class="pinWeight">'+infoPin.weight+'</small></label>':''
 let controls=loaded(k)?`<div class="step">${btn('changeLoad(-1,'+i+')','−','','aria-label="Lower load"')} ${pin} ${btn('changeLoad(1,'+i+')','+','','aria-label="Raise load"')}</div>`:''

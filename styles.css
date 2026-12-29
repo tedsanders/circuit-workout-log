@@ -1,7 +1,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#282421;--accent:#b34108;--light:#f3eee8;--line:#e6ddd2;--muted:#6e6055;--paper:#fffcf8;--orange:#ff893d;--apricot:#ffddbf;--gold:#fff8ea;font-variant-numeric:tabular-nums}
 body{margin:0;display:grid;place-items:center;background:#edeae6;min-height:100dvh}
-#phone{width:min(100vw,452px);background:var(--paper);height:100dvh;position:relative;overflow:hidden;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#phone{width:min(100vw,452px);height:100dvh;position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--gold);padding-bottom:env(safe-area-inset-bottom);padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
 @media(min-width:510px) and (min-height:745px){#phone{height:min(94dvh,895px);border-radius:30px;box-shadow:0 14px 50px #2b201916,0 0 0 1px #2b20190f}}
 main{flex:1;min-height:0;overflow:auto;scrollbar-width:none;padding:18px 21px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
 button,input{font:inherit;color:inherit;min-width:0;touch-action:manipulation}
@@ -28,8 +28,8 @@ header{min-height:44px}header button,.ico{min-width:42px}svg{vertical-align:midd
 .grid.ratings{grid-template-columns:repeat(3,1fr)}.ratings button{min-height:46px;font-size:16px;background:transparent;border:1px solid #d7c8b9}
 .grid button.on,.on{background:var(--accent);color:white}.ratings .on.hard{background:#8a321c}.hint{min-height:22px;font-size:13px;color:var(--muted)}
 .label{font-size:15px;font-weight:650;margin:9px 0 8px;min-height:24px}.label button{min-height:28px}.label small{font-size:13px}.entry{padding-bottom:3px}.entry .primary{margin:10px 0}
-footer{flex:none;background:#262421;color:white;padding:12px 0 max(12px,env(safe-area-inset-bottom));user-select:none}
-footer .row{padding:0 18px;gap:10px}#counter{font-size:39px;letter-spacing:-1.6px}footer small{color:#f4e5d8;font-size:13px;display:block}
+.timerBar{flex:none;background:#262421;color:white;padding:calc(10px + env(safe-area-inset-top)) 0 6px;user-select:none}
+.timerBar .row{padding:0 18px;gap:10px}#counter{font-size:39px;letter-spacing:-1.6px}.timerBar small{color:#f4e5d8;font-size:13px;display:block}
 #pace{flex:1;min-width:0;color:var(--orange);text-align:center;font-size:14px;font-weight:650}#wave{width:100%;height:48px;display:block}#pause{border-radius:50%;min-width:45px;background:#ffffff21}
 #track{height:68px;position:relative;overflow:hidden;touch-action:none;cursor:grab;margin-top:6px}#track:active{cursor:grabbing}
 #belt{display:flex;width:max-content;position:absolute;left:30%;top:11px}
@@ -40,7 +40,7 @@ footer .row{padding:0 18px;gap:10px}#counter{font-size:39px;letter-spacing:-1.6p
 dialog{width:min(94vw,418px);max-height:89dvh;overflow:auto;color:inherit;background:var(--paper);border:none;border-radius:23px;padding:20px;box-shadow:0 12px 65px #0003}dialog::backdrop{background:#29211a88}dialog header{margin-bottom:12px}dialog p,dialog .primary,dialog .secondary,dialog label{display:block;margin-top:13px}dialog label{font-weight:600;font-size:14px}dialog input{margin-top:6px}dialog .grid{margin:10px 0}.danger{color:#a53422}.pick{max-height:55dvh;overflow:auto}
 #toast{position:absolute;z-index:10;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;background:#332921;color:white;border-radius:15px;padding:12px 18px;pointer-events:none;font-size:14px}
 [hidden]{display:none!important}.card{padding:16px;background:var(--light);border-radius:16px}.card svg{width:100%;display:block}.chart{margin-top:14px}.mono{font-variant-numeric:tabular-nums}
-@media(max-height:740px){#work{padding:2px 15px 6px}.station{height:124px;margin:3px 0 7px}.details h2{font-size:21px}.stats{padding:5px 0}.stats b{font-size:20px}.label{margin:4px 0}.grid button{min-height:43px}.grid{gap:5px}footer{padding-top:6px;padding-bottom:max(5px,env(safe-area-inset-bottom))}#track{margin-top:0;height:60px}#wave{height:36px}#counter{font-size:33px}}
+@media(max-height:740px){#work{padding:2px 15px 6px}.station{height:124px;margin:3px 0 7px}.details h2{font-size:21px}.stats{padding:5px 0}.stats b{font-size:20px}.label{margin:4px 0}.grid button{min-height:43px}.grid{gap:5px}.timerBar{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:4px}#track{margin-top:0;height:60px}#wave{height:36px}#counter{font-size:33px}}
 .pair{display:flex;gap:6px;margin:5px 0}.pair button{flex:1;font-size:14px;min-height:40px}#pause{background:var(--orange);color:#262421;min-width:51px;height:51px}
 
 #work{position:relative;overflow:hidden;padding:0;display:block;touch-action:pan-y pinch-zoom;user-select:none;--pad:19px;--photo:clamp(147px,21dvh,184px);--summary:76px}
@@ -84,8 +84,8 @@ dialog{width:min(94vw,418px);max-height:89dvh;overflow:auto;color:inherit;backgr
 @media(max-width:360px){.machine .station{grid-template-columns:31% minmax(0,1fr);gap:9px}.machine .details h2{font-size:19px}.dual .pair button{font-size:12px}}
 @media(max-height:520px){#work{overflow-y:auto}.stationPage{min-height:445px}}
 
-footer>.row{height:68px}
-@media(max-height:740px){footer>.row{height:56px}}
+.timerBar>.row{height:68px}
+@media(max-height:740px){.timerBar>.row{height:56px}}
 #work .station{grid-template-columns:36% minmax(0,1fr)}
 @media(max-width:360px){#work .station{grid-template-columns:31% minmax(0,1fr)}}
 
@@ -94,8 +94,8 @@ footer>.row{height:68px}
 #work .more button{min-height:43px}
 .exact{margin-top:8px}.exact button{padding:0 12px;white-space:nowrap}
 #work header .middle{font-size:clamp(12px,3.6vw,15px)}
-footer{--clock-center:54px}
-footer .row{padding-left:10px}
+.timerBar{--clock-center:54px}
+.timerBar .row{padding-left:10px}
 #counter{display:block;width:calc(2 * (var(--clock-center) - 10px));text-align:center}
 #work .dual .pair button{touch-action:pan-y}
 @media(max-width:350px){.rest{font-size:10px}#work header .middle svg{display:none}}
@@ -528,7 +528,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #track .seg.inspected b{box-shadow:inset 0 0 0 2px white}
 #track.changing .seg.current b{background:var(--future);color:var(--future-ink)}
 #track .rest.active{background:var(--sun);color:#3c2b0a}
-footer:has(.changing) #counter{color:var(--sun)}
+.timerBar:has(.changing) #counter{color:var(--sun)}
 #pace .returnLive{color:#ffd1ad;border:1px solid #885434;line-height:1.25}
 #pace .returnLive strong{color:#ffb77d}
 @media(max-width:375px),(max-height:640px){
@@ -655,16 +655,17 @@ footer:has(.changing) #counter{color:var(--sun)}
 #work .editLast .stationId{color:var(--rose-ink);background:var(--rose)}
 @media(max-height:640px){#work .machine[aria-label="Upcoming station"] .details h2:before{line-height:13px}}
 
-#work .workTools{display:flex;flex-shrink:0}
+#work .machine header{display:grid;grid-template-columns:1fr auto 1fr}
+#work .machine header .ico{justify-self:start}
+#work .machine header .finishWorkout{justify-self:end;padding:0 10px}
+#work .machine header .context{font-size:15px;font-weight:650}
 #work header .finishWorkout{
  display:flex;align-items:center;justify-content:center;gap:5px;
- flex:0 0 84px;color:var(--accent);font-size:16px;font-weight:700
+ color:var(--accent);font-size:16px;font-weight:700
 }
 #work header .finishWorkout:active{background:var(--light)}
 @media(max-width:360px){
- #work .workTools button{min-width:40px;width:40px}
- #work header .finishWorkout{flex-basis:80px}
- #work header .context{font-size:13px;text-align:center}
+ #work .machine header .context{font-size:13px;text-align:center}
 }
 #work .lapGraph,#work .previous{flex-shrink:1;min-height:36px}
 
@@ -684,3 +685,11 @@ footer:has(.changing) #counter{color:var(--sun)}
 .reviewEffort.Good{background:#ffedcd;color:#713e00}
 .reviewEffort.Hard{background:#ffe2e4;color:#8d202a}
 .reviewPanel .primary{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;min-height:50px;flex:none}
+
+@media(max-height:600px){
+ .timerBar>.row{height:48px}
+ #pause{height:44px;min-width:44px}
+ #work .entry .label{min-height:23px}
+ #work .entry .label button{min-height:23px}
+ #work{--cell:35px}
+}
