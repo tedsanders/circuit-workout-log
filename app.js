@@ -357,7 +357,7 @@ function rememberFinished(n){
 }
 function loadFor(k){if(!loaded(k))return null;return (Object.hasOwn(run.loads,k)?run.loads[k]:pref(k).load)??defaultLoad(k)}
 if(run)for(const r of Object.values(run.sets))r.load??=loadFor(r.key)
-const effortColors={Easy:'#138461',Good:'#2864b8',Hard:'#c6343e',Unrated:'#858583'}
+const effortColors={Easy:'#2864b8',Good:'#107858',Hard:'#c6343e',Unrated:'#858583'}
 function lapSeries(k,lap,n=null,unit=db.unit){
  const compact=n!=null,rows=compact?db.sessions.slice(-7):db.sessions
  function point(sets,date,today=false){
