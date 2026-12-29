@@ -41,7 +41,17 @@ dialog{width:min(94vw,418px);max-height:89dvh;overflow:auto;color:inherit;backgr
 #toast{position:absolute;z-index:10;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;background:#332921;color:white;border-radius:15px;padding:12px 18px;pointer-events:none;font-size:14px}
 [hidden]{display:none!important}.card{padding:16px;background:var(--light);border-radius:16px}.card svg{width:100%;display:block}.chart{margin-top:14px}.mono{font-variant-numeric:tabular-nums}
 @media(max-height:740px){#work{padding:2px 15px 6px}.station{height:124px;margin:3px 0 7px}.details h2{font-size:21px}.stats{padding:5px 0}.stats b{font-size:20px}.label{margin:4px 0}.grid button{min-height:43px}.grid{gap:5px}.timerBar{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:4px}#track{margin-top:0;height:60px}#wave{height:36px}#counter{font-size:33px}}
-.pair{display:flex;gap:6px;margin:5px 0}.pair button{flex:1;font-size:14px;min-height:40px}#pause{background:var(--orange);color:#262421;min-width:51px;height:51px}
+.pair{display:flex;gap:6px;margin:5px 0}.pair button{flex:1;font-size:14px;min-height:40px}#pause{position:relative;background:var(--orange);color:#262421;min-width:48px;height:48px;--ring:var(--orange)}
+#pause::before{
+ content:"";position:absolute;inset:-8px;border-radius:50%;pointer-events:none;
+ background:conic-gradient(var(--ring) var(--remaining,1turn),#ffffff30 0);
+ mask:radial-gradient(closest-side,transparent calc(100% - 5px),black calc(100% - 4px))
+}
+.timerBar:has(.changing) #pause{--ring:var(--sun)}
+@media(max-height:740px){
+ #pause{min-width:44px;height:44px}
+ #pause::before{inset:-6px;mask:radial-gradient(closest-side,transparent calc(100% - 4px),black calc(100% - 3px))}
+}
 
 #work{position:relative;overflow:hidden;padding:0;display:block;touch-action:pan-y pinch-zoom;user-select:none;--pad:19px;--photo:clamp(147px,21dvh,184px);--summary:76px}
 #work button{touch-action:pan-y pinch-zoom}
@@ -688,7 +698,8 @@ dialog .pick{max-height:calc(100% - 185px)}
 
 @media(max-height:600px){
  .timerBar>.row{height:48px}
- #pause{height:44px;min-width:44px}
+ #pause{top:-3px}
+ #pause::before{inset:-5px}
  #work .entry .label{min-height:23px}
  #work .entry .label button{min-height:23px}
  #work{--cell:35px}

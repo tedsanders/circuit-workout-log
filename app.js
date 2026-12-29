@@ -1085,7 +1085,9 @@ let s=scale(),k=current(n),reps=run.sets[n]?.target??pref(k).target
 $('belt').style.transform='translate3d('+(-(75+t)*s)+'px,0,0)'
 $('ticks').style.backgroundPositionX=(36-t)*s+'px'
 $('track').setAttribute('aria-valuenow',live()?db.order.indexOf(at(n+1))+1:Math.floor(e))
-$('counter').textContent=duration(Math.ceil((tr?75:60)-t))
+const remaining=(tr?75:60)-t
+$('counter').textContent=duration(Math.ceil(remaining))
+$('pause').style.setProperty('--remaining',(run.ready?1:remaining/(tr?15:60))+'turn')
 
 $('counter').className=run.ready?'ready':'';if(run.ready){$('counter').textContent='Ready';$('wave').style.display='none';return}
 let wave=!tr&&isRep(k)&&view==null
