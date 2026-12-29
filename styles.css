@@ -502,7 +502,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .previewPage{--tile:var(--future);--small-label:var(--future-ink);--tile-rule:#c8d1da;--line:#c8d1da}
 #work .previewPage .stationId{background:#cedae3;color:var(--future-ink)}
 #work .previewPage .context{color:var(--future-ink)}
-#work .machine.upcoming{background:#fff5e9;--tile:#ffe7ce;--tile-rule:#f4cba4}
+#work .machine.upcoming{--tile:#ffe7ce;--tile-rule:#f4cba4}
 #work .machine.upcoming .details{--tile:#ffe7ce;--tile-rule:#f4cba4}
 #work .machine.upcoming .details>.step::before,#work .machine.upcoming .goalRow:not(:empty)::before{background:var(--tile)}
 #work .entry .ratings button:nth-child(1){--effort:#138461;--tone:#d8f3e9;--ink:#105840}
@@ -596,7 +596,8 @@ footer:has(.changing) #counter{color:var(--sun)}
 #work .completed.receiving{overflow:visible}
 #work .receiving .previous img,#work .receiving .previous h3{position:relative;z-index:5;pointer-events:none}
 #work .graphExit{position:absolute;left:0;right:0;overflow:hidden;pointer-events:none;z-index:3;background:transparent}
-#work .graphExit .lapGraph{background:var(--paper);height:100%}
+#work .stationPage .machine,#work .lapGraph{background:var(--tile)}
+#work .graphExit .lapGraph{height:100%}
 #work .resultPanel .nextSmile{min-height:0;flex:1;display:grid;place-items:center;grid-template-rows:minmax(0,1fr)}
 #work .resultPanel .resultSummary{display:flex;flex-direction:column;justify-content:center;overflow:visible;flex:1;padding:0;min-height:0}
 #work .resultPanel .resultSummary .entry{flex:none;margin:0}
