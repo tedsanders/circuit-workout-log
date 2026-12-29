@@ -395,6 +395,11 @@ function lapGraph(k,lap,n=null){
  const slots=compact?Math.max(4,rows.length):Math.max(1,rows.length)
  const step=(width-left)/slots
  let low=lo,high=hi
+ function yFor(value){
+  if(high===low)return (top+bottom)/2
+  const fraction=(value-low)/(high-low)
+  return id===0?top+(bottom-top)*fraction:bottom-(bottom-top)*fraction
+ }
  if(compact){
   const quantum=id===12?bikeStep(unit):1
   const floor=loaded(k)?1:0
@@ -411,7 +416,7 @@ function lapGraph(k,lap,n=null){
   const ticks=Array.from({length:count+1},(_,i)=>bikeNumber((start+Math.round(i*span/count))*quantum))
   parts.push(text(1,55,metric,12,'#615951','start',600))
   for(const tick of ticks){
-   const y=bottom-(bottom-top)*(tick-low)/(high-low)
+   const y=yFor(tick)
    const tickLabel=id===0&&tick===5&&rows.some(a=>a.r?.fivePlus)?'5+':convert(tick)
    parts.push(text(left-7,y+4,tickLabel,String(tickLabel).length>7?10:12,'#70675e','end'))
    links.push('<path d="M'+left+' '+y+'H'+width+'" stroke="#e2dbd3" stroke-width="1"/>')
@@ -424,7 +429,7 @@ function lapGraph(k,lap,n=null){
   if(value==null){
    prior=null;continue
   }
-  let y=high===low?(top+bottom)/2:bottom-(bottom-top)*(value-low)/(high-low)
+  const y=yFor(value)
   const rate=r.rating||'Unrated',color=effortColors[rate]||effortColors.Unrated
   let v=!loaded(k)&&repRange(r.value)?r.value:r.fivePlus?'5+':convert(value)
   if(compact&&typeof v==='number'&&String(v).length>5)v=+v.toPrecision(3)
