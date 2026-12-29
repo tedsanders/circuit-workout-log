@@ -16,7 +16,7 @@ const mod=(n,l=db.order.length)=>(n%l+l)%l, clamp=(v,a,b)=>Math.max(a,Math.min(b
 const fresh=()=>({version:4,order:[0,20,2,19,...Array.from({length:16},(_,i)=>i+3)],modes:{},prefs:{},sessions:[],active:null,unit:'mi'})
 let persistent=true
 const demoMode = typeof examples !== 'undefined'
-const storageKey = demoMode ? 'circuit.metro.demo.five.v1' : 'circuit.metro.v1'
+const storageKey = demoMode ? 'circuit.metro.demo.counts.v1' : 'circuit.metro.v1'
 const initialData = () => demoMode ? examples : fresh()
 const storage={load(){try{return JSON.parse(localStorage.getItem(storageKey))||initialData()}catch{persistent=false;return initialData()}},save(data){try{localStorage.setItem(storageKey,JSON.stringify(data))}catch{persistent=false;notice('Storage unavailable · export before closing')}}}
 function migrate(data){
@@ -257,7 +257,7 @@ function adjustConfig(field,delta){
  if(field.id==='step')field.nextSibling.textContent=+field.value===1?' pin':' pins'
 }
 
-function settings(id,back=false,variant=null,editing=run?(view??slot()):null,box=null){
+function settings(id,back=false,variant=null,editing=run?(displayedSlot()):null,box=null){
 let k=variant??(run&&at(editing)===id?current(editing):key(id)),p=pref(k)
 const form=`
 ${choices[id]?'<div class="pair">'+choices[id].map((v,i)=>btn("settings("+id+","+back+",'"+id+":"+i+"',"+editing+")",v,k===id+':'+i?'on':'soft')).join('')+'</div>':''}
@@ -268,7 +268,7 @@ ${btn("applySettings('"+k+"',"+back+","+editing+")",'Save settings','primary')}`
 if(box)box.innerHTML=form;else show(title(k),form)
 }
 function pickUnit(b){for(let v of b.parentNode.children)v.className=v===b?'on':'soft'}
-function applySettings(k,back,editing=run?(view??slot()):null){
+function applySettings(k,back,editing=run?(displayedSlot()):null){
 let id=idOf(k),t=+$('target')?.value,l=$('load')?.value,step=+$('step')?.value
 if((isRep(k)&&(!Number.isInteger(t)||t<5||t>40))||(loaded(k)&&((l!==''&&(+l<1||+l>999||!Number.isInteger(+l)))||!Number.isInteger(step)||step<1||step>100))){$('err').textContent='Use 5–40 reps and positive whole numbers for load and increment.';return}
 let p=pref(k);if(isRep(k))p.target=t
@@ -294,7 +294,7 @@ if(selectingNext()){
  routeNext(index,direction)
  view=null;closeBox()
  if(screen!=='work')work()
- else draw(upNext()?'top':'',direction||1)
+ else draw(livePage()>slot()?'both':'',direction||1)
  return
 }
 const following=false
@@ -338,9 +338,9 @@ function review(){
  const stats='<div class="reviewStats"><span><b id="reviewTime">'+duration(elapsed()+(run.rewound||0))+'</b>Elapsed</span><span><b>'+loggedSets().length+'</b>Sets logged</span><span><b>'+missed+'</b>Missing</span></div>'
  show('This workout',stats+'<div class="reviewList">'+rows.join('')+'</div>'+btn('finishBox()',icon('finish',18)+' Finish workout','primary'),'reviewPanel')
 }
-function inspect(n){view=n===slot()?null:n;work()}
+function inspect(n){view=n===livePage()?null:n;work()}
 function adjacent(d){
- const shown=slot()+(upNext()?1:0)
+ const shown=livePage()
  const next=(view??shown)+d
  return next===shown?null:next
 }
@@ -431,7 +431,9 @@ function lapGraph(k,lap,n=null){
  }
  for(let j=0;j<rows.length;j++){
   const {date,today,r,value,planned}=rows[j],x=left+step*(slots-rows.length+j+.5)
-  if(today)parts.push('<rect x="'+(x-step*.48)+'" y="8" width="'+step*.96+'" height="'+(height-13)+'" fill="#ffac57" fill-opacity=".18"/>')
+  if(today&&compact){
+   links.unshift(`<rect class="todayColumn" x="${x-step*.48}" width="100%" height="${height}"/>`)
+  }else if(today)links.unshift('<rect x="'+(x-step*.48)+'" y="8" width="'+step*.96+'" height="'+(height-13)+'" fill="#ffac57" fill-opacity=".18"/>')
   if(!compact)parts.push(text(x,height-5,dateText(date),11))
   if(value==null){
    prior=null;continue
@@ -440,31 +442,29 @@ function lapGraph(k,lap,n=null){
   const rate=r.rating||'Unrated',color=effortColors[rate]||effortColors.Unrated
   let v=!loaded(k)&&repRange(r.value)?r.value:r.fivePlus?'5+':convert(value)
   if(compact&&typeof v==='number'&&String(v).length>5)v=+v.toPrecision(3)
-  const hollow=today&&!r.rating
   const caption=planned?'Today, '+(loaded(k)?'selected weight ':'goal ')+v+' '+(loaded(k)?'':metric)+', '+rate:(today?'Today':dateText(date))+', '+describe(r)+(isRep(k)?' of '+r.target+' reps':'')+', '+rate
   labels.push(caption)
   if(prior)links.push('<path d="M'+prior.x+' '+prior.y+'L'+x+' '+y+'" stroke="#aaa097" stroke-width="1.8" ' + (planned?'stroke-dasharray="3 3"':'') + ' fill="none"/>')
   const goal=isRep(k)?r.target:id===12?r.distanceTarget:null
   const missed=!planned&&missedGoal(r.value,goal)
-  const size=compact?4:5
-  const mark=missed
-   ?'<path class="missedGoal" transform="translate('+x+' '+y+')" d="M-'+size+' -'+size+'L'+size+' '+size+'M-'+size+' '+size+'L'+size+' -'+size+'" fill="none" stroke="#921d26" stroke-width="3" stroke-linecap="round"/>'
-   :'<circle cx="'+x+'" cy="'+y+'" r="'+(compact?5:6)+'" stroke="'+(hollow?'#808185':'none')+'" stroke-width="'+(hollow?2:0)+'" fill="'+(hollow?'#ffeedb':color)+'"/>'
-  parts.push('<g><title>'+escapeText(caption+(missed?', goal missed':''))+'</title>'+mark+(compact||id===17?'':text(x,y-9,v,String(v).length>4?11:13,'#322b27','middle',650))+'</g>')
-  if(id!==17&&!planned&&!today&&goal!=null&&goal!==currentGoal){
+  const result=planned?'–':r.fivePlus?'5+':String(r.value)
+  const font=Math.min(17,(step-5)/(.65*result.length))
+  const ink=planned||!r.rating?'#625d57':color
+  const mark=`<text x="${x}" y="${y+font*.35}" font-size="${font}" font-weight="900" text-anchor="middle" fill="${ink}" paint-order="stroke" stroke="${today?'var(--transition)':compact?'var(--station)':'#fffcf8'}" stroke-width="4" stroke-linejoin="round">${escapeText(result)}</text>`
+  parts.push('<g><title>'+escapeText(caption+(missed?', goal missed':''))+'</title>'+mark+(!compact&&loaded(k)?text(x,y-12,v,String(v).length>4?11:13,'#322b27','middle',650):'')+'</g>')
+  if(!compact&&id!==17&&!planned&&!today&&goal!=null&&goal!==currentGoal){
    const note=String(goal)
-   const noteY=y+(compact?16:18)
-   parts.push(text(x,noteY,note,compact?(note.length>5?9:11):12,'#665748').replace('<text ','<text paint-order="stroke" stroke="#fffcf8" stroke-width="3" '))
+   parts.push(text(x,y+18,note,12,'#665748').replace('<text ','<text paint-order="stroke" stroke="#fffcf8" stroke-width="3" '))
   }
   prior={x,y}
  }
- const svg='<svg role="img" aria-label="'+escapeText('Lap '+lap+', '+metric+'. '+labels.join('. '))+'" viewBox="0 0 '+width+' '+height+'" style="min-width:'+(compact?'0':width)+'px">'+links.join('')+parts.join('')+'</svg>'
+ const svg='<svg role="img" preserveAspectRatio="xMidYMax meet" aria-label="'+escapeText('Lap '+lap+', '+metric+'. '+labels.join('. '))+'" viewBox="0 0 '+width+' '+height+'" style="min-width:'+(compact?'0':width)+'px">'+links.join('')+parts.join('')+'</svg>'
  if(compact)return '<div class="lapGraph"><span class="historyLabel">History</span>'+svg+'</div>'
  return '<div class="plotWrap"><b>'+metric+'</b><div class="plotScroll">'+svg+'</div></div>'
 }
 function refreshGraph(field,n){
  const box=field.closest('.stationPage')?.querySelector('.lapGraph')
- if(box&&(n===(view??slot())||field.closest(".stationPage")?.querySelector(".resultPanel")&&n===slot()+1))box.outerHTML=lapGraph(current(n),lapAt(n),n)
+ if(box&&n===(displayedSlot()))box.outerHTML=lapGraph(current(n),lapAt(n),n)
 }
 
 function work(){
@@ -533,11 +533,11 @@ function commitRoute(d,dx){
    view=null
    for(let i=now+1;i<=now+db.order.length;i++){
     if(current(i)!==previewKey)continue
-    if(i!==now+1||!upNext())view=i
+    if(i!==livePage())view=i
     break
    }
    draw()
-  }else if(upNext()&&view==null)draw('top',Math.sign(d))
+  }else if(livePage()>now&&view==null)draw('both',Math.sign(d))
   else belt()
  }
  const strip=$('future')
@@ -572,7 +572,7 @@ function typeTarget(field,n){
  field.dataset.valid=String(v)
  setTarget(n,v)
  refreshGraph(field,n)
- if(n!==(view??slot()))return
+ if(n!==(displayedSlot()))return
  const tmp=document.createElement('div')
  tmp.innerHTML=panels()
  field.closest('.stationPage').querySelector('.entry').innerHTML=tmp.querySelector('.entry').innerHTML
@@ -602,17 +602,14 @@ const infoPin=stackInfo(k,l)
 let pin=type==='pin'?'<label class="pinField" data-band="'+infoPin.band+'"><span class="pinBadge"><input type="text" aria-label="Pin number" inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" value="'+(l??1)+'" onfocus="this.select()" onclick="this.select()" oninput="typePin(this,'+i+')" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onblur="this.value=this.dataset.valid??this.defaultValue"><span>Pin</span></span><span class="metricName">Weight</span><small class="pinWeight">'+infoPin.weight+'</small></label>':''
 let controls=loaded(k)?`<div class="step">${btn('changeLoad(-1,'+i+')','−','','aria-label="Lower load"')} ${pin} ${btn('changeLoad(1,'+i+')','+','','aria-label="Raise load"')}</div>`:''
 
-let head='<div class="station"><div class="photo"><img alt="'+title(k)+'" src="'+photos[id]+'"></div><div class="details"><h2>'+numberedTitle(k)+'</h2><div class="goalRow">'+target+'</div>'+controls+'</div></div>'
+const skip=switching?btn('skipUpcoming('+i+')','Skip','skipUpcoming','aria-label="Skip upcoming station"'):''
+let head='<div class="station"><div class="photo"><img alt="'+title(k)+'" src="'+photos[id]+'"></div><div class="details"><h2>'+numberedTitle(k)+'</h2>'+skip+'<div class="goalRow">'+target+'</div>'+controls+'</div></div>'
 if(choices[id]&&browsing==null){
 const options='<div class="pair"><b class="number">'+stationNumber(k)+'.</b>'+choices[id].map((name,j)=>btn('swapMode('+i+','+j+')',name,k===id+':'+j?'on':'soft')).join('')+'</div>'
 head=head.replace('<h2>'+numberedTitle(k)+'</h2>','').replace('<div class="details">','<div class="details dual">'+options)
 }
 
 return '<section class="machine" aria-label="'+(switching?'Upcoming':'Current')+' station">'+head+'</section>'
-}
-function previousPanel(k,l,i){
-let id=idOf(k)
-return '<div class="previous"><img alt="" src="'+photos[id]+'"><div class="fill"><small>Last</small><h3>'+numberedTitle(k)+'</h3></div>'+'</div>'
 }
 function bikeSmile(id){
  const shades=id===16
@@ -621,96 +618,38 @@ function bikeSmile(id){
  '<ellipse cx="119" cy="116" rx="12" ry="28"/><ellipse cx="181" cy="116" rx="12" ry="28"/>'
  return '<svg class="bikeSmile" viewBox="0 0 300 300" aria-hidden="true" fill="#30251f" stroke-linecap="round"><g transform="rotate('+(shades?8:-9)+' 150 150)"><circle cx="150" cy="150" r="123" fill="#ff8b36"/>'+eyes+'<path d="M85 171C105 240 195 240 215 171M76 176L94 166M206 166L224 176" stroke="#30251f" stroke-width="10" fill="none"/></g><path fill="#f76a19" d="M50 14Q52 36 72 38Q52 40 50 62Q48 40 28 38Q48 36 50 14M264 221Q266 248 289 250Q266 252 264 279Q262 252 239 250Q262 248 264 221"/><path fill="#ffb951" d="M25 60Q26 72 37 73Q26 74 25 86Q24 74 13 73Q24 72 25 60"/></svg>'
 }
-let resultState=null,advanceTimer=0,slideState=null
-function resultOpen(n){
- return resultState?.session===run&&resultState.index===n&&resultState.shown
+// The timer owns the interval. Preparing the next machine only changes the page.
+let advanceTimer=0
+function livePage(){
+ const n=slot()
+ if(!upNext())return n
+ return run.preparedFor===n+1||types[idOf(current(n))]==='bike'?n+1:n
 }
-function resultPanel(head,k,i,r,body){
- const next=current(i+1)
- const graph=types[idOf(next)]==='bike'?'<div class="nextSmile">'+bikeSmile(idOf(next))+'</div>':lapGraph(next,lapAt(i+1),i+1)
- const effort=body.slice(body.lastIndexOf('<div class="row label">'))
- const amount=idOf(k)===0?describe(r):r.value+' reps'
- const titleRow='<span class="resultName"><small>Last</small><strong>'+numberedTitle(k)+'</strong></span>'
- const edit='<button class="editLast" onclick="restoreEntry()" aria-label="Edit '+escapeText(title(k)+' '+amount)+'"><img alt="" src="'+photos[idOf(k)]+'">'+titleRow+'<span class="resultAmount">'+escapeText(amount)+icon('left',18)+'</span></button>'
- return '<div class="stationPage">'+head+'<section class="activeEntry resultPanel">'+graph+'<div class="completed resultSummary">'+edit+'<div class="entry">'+effort+'</div></div></section></div>'
+function displayedSlot(){return view??livePage()}
+function scheduleAdvance(n){
+ clearTimeout(advanceTimer)
+ const session=run,r=run.sets[n]
+ if(!upNext()||run.ready||view!=null||livePage()!==n||r?.value==null||!r.rating)return
+ const delay=r.rating==='Good'?500:1800
+ advanceTimer=setTimeout(()=>{
+  if(run!==session||screen!=='work'||view!=null||slot()!==n||!upNext()||drag||modal.open)return
+  if(run.sets[n]!==r||r.value==null||!r.rating)return
+  run.preparedFor=n+1
+  save()
+  draw('both')
+ },delay)
 }
-function canAdvance(n){
- return run&&view==null&&n===slot()&&upNext()&&run.sets[n]?.value!=null&&(isRep(current(n))||idOf(current(n))===0)
-}
-function advanceEntry(n){
- if(!canAdvance(n))return
- resultState={session:run,index:n,shown:true}
- draw('bottom',1)
-}
-function restoreEntry(){
- if(!upNext()||!resultOpen(slot())||view!=null)return
- const panel=$('work').querySelector('.resultPanel')
- if(!panel)return
- const offset=slideState?.panel===panel?Math.max(0,slideState.moving.getBoundingClientRect().left-$('work').getBoundingClientRect().left):0
- resultState.shown=false
- draw('bottom',-1,offset)
-}
-function movingTitle(root){
- const page=root.firstElementChild
- if(!page?.querySelector||!page.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null
- const photo=page.querySelector('.station .photo img'),name=page.querySelector('.station h2'),graph=page.querySelector('.lapGraph')
- if(!name||!photo)return null
- return {oldStation:page.querySelector('.station'),photo:photo.getBoundingClientRect(),name:name.getBoundingClientRect(),graph,box:graph?.getBoundingClientRect()}
-}
-function animateTitle(root,from){
- const page=root.firstElementChild,header=page.querySelector('.previous'),station=page.querySelector('.machine .station')
- if(!header)return
- const opts={duration:400,easing:'cubic-bezier(.24,.7,.27,1)',fill:'backwards'}
- const fly=(node,box,photo)=>{
-  const end=node.getBoundingClientRect(),ratio=box.height/end.height
-  const sx=photo?box.width/end.width:1
-  const sy=photo?ratio:1
-  const dy=photo?box.top-end.top:box.top+box.height/2-end.top-end.height/2
-  node.animate([{transformOrigin:'0 0',transform:'translate('+(box.left-end.left)+'px,'+dy+'px) scale('+sx+','+sy+')'},{transformOrigin:'0 0',transform:'none'}],opts)
- }
- const area=header.parentElement
- area.classList.add('receiving')
- fly(header.querySelector('img'),from.photo,true)
- fly(header.querySelector('h3'),from.name,false)
- header.querySelector('small').animate([{opacity:0},{opacity:1}],{...opts,delay:180,duration:230})
- if(from.graph){
-  const frame=document.createElement('div')
-  const rect=root.getBoundingClientRect()
-  frame.className='graphExit';frame.inert=true;frame.setAttribute('aria-hidden','true')
-  Object.assign(frame.style,{top:from.box.top-rect.top+'px',height:from.box.height+'px'})
-  frame.append(from.graph);root.append(frame)
-  from.graph.animate([{transform:'none',opacity:1},{transform:'translateY(105%)',opacity:.1}],{...opts,duration:330,fill:'forwards'}).onfinish=()=>frame.remove()
- }
- const old=from.oldStation
- old.inert=true;old.setAttribute('aria-hidden','true')
- old.querySelector('h2').style.visibility='hidden'
- old.querySelector('.photo').style.visibility='hidden'
- Object.assign(old.style,{position:'absolute',top:station.offsetTop+'px',left:'0',width:'100%',pointerEvents:'none',zIndex:0})
- station.after(old)
- station.style.position='relative';station.style.zIndex='1'
- old.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(28px)'}],{...opts,duration:230,fill:'forwards'}).onfinish=()=>old.remove()
- const slide=station.animate([{transform:'translateX(100%)'},{transform:'translateX(0)'}],{...opts,delay:45})
- slide.onfinish=()=>area.classList.remove('receiving')
-}
-function interceptSlide(root,e){
- const state=slideState
- if(state?.outgoing?.isConnected&&state.previous>=0&&view==null){
-  const box=state.outgoing.getBoundingClientRect()
-  if(e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom){
-   e.preventDefault()
-   viewPage(state.previous,-1)
-   return true
-  }
- }
- if(!state||state.panel!==root.querySelector('.resultPanel')||!resultOpen(slot()))return false
- if(e.clientY<state.panel.getBoundingClientRect().top||e.target?.closest?.('.ratings button'))return false
- e.preventDefault();restoreEntry();return true
+function skipUpcoming(n){
+ if(view!=null||n!==slot()+1||livePage()!==n)return
+ routeNext(mod(db.order.indexOf(at(n))+1),1)
+ draw('both')
 }
 
+
 function panels(preview=null,browsing=view){
-let n=slot(),i=browsing??n,k=(!upNext()?preview:null)??current(i),id=idOf(k),p=pref(k),r=preview&&!upNext()?null:run.sets[i],l=r?r.load:loadFor(k),type=types[id],t=elapsed()%75
-let switching=browsing==null&&(t>=60)
-let head=machinePanel(switching?n+1:i,switching,preview,browsing)
+const n=slot(),i=browsing??livePage(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:run.sets[i],type=types[id]
+const preparing=browsing==null&&i>n
+const head=machinePanel(i,preparing,preview,browsing)
 let body='',value=r?.value
 if(isRep(k)){
 let a=r?.target??p.target,low=Math.max(1,a-5),other=value!=null&&(repRange(value)?value!=='<'+low&&value!=='>'+a:value<low||value>a)
@@ -720,7 +659,7 @@ body=`<div class="row label"><span>How many?${other?' · '+escapeText(value):''}
 body='<div class="row label"><span>Breaks</span>'+(value!=null?btn('clearSet()','Clear','link'):'')+'</div><div class="grid plank">'+[0,1,2,3,4,5].map(v=>{const chosen=value!=null&&Math.min(5,value)===v;return btn('record('+v+')',v===5?'5+':v,chosen?'on':'','aria-pressed="'+chosen+'"')}).join('')+'</div>'
 }else if(type==='distance'){
 const u=r?.unit??db.unit
-body='<div class="row label"><span>How far?</span>'+(switching?'<small>Target '+(r?.distanceTarget??bikeGoal(u))+' '+u+'</small>':'')+'</div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
+body='<div class="row label"><span>How far?</span></div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
 }
 if(type!=='bike'){
  const controls=effortButtons(k,i)
@@ -729,31 +668,24 @@ if(type!=='bike'){
 
 
 if(browsing!=null&&i>n)body=''
-if(type==='bike'&&!switching)body=bikeSmile(id)
-
-if(switching&&resultOpen(n)&&r?.value!=null)return resultPanel(head,k,i,r,body)
-const info=switching?previousPanel(k,l,i):type!=='bike'?lapGraph(k,lapAt(i),i):''
-const tail=switching?'<section class="completed" aria-label="Previous station entry">':'<section class="activeEntry">'
+if(type==='bike')body=bikeSmile(id)
+const info=type!=='bike'?lapGraph(k,lapAt(i),i):''
+const tail='<section class="activeEntry">'
 return '<div class="stationPage'+(browsing==null?'':i<=n?' historyPage':' previewPage')+'">'+head+tail+info+'<div class="entry">'+body+'</div></section></div>'
 }
 function motionFor(oldN,oldSwitch,n,switching){
  if(view!=null||drag||oldN<0)return ''
- if(n===oldN&&!oldSwitch&&switching)return 'top'
- if(n===oldN+1&&oldSwitch&&!switching)return 'bottom'
- return ''
+ if(n!==oldN)return run.preparedFor===n&&n===oldN+1?'':'both'
+ return switching&&!oldSwitch&&types[idOf(current(n))]==='bike'?'both':''
 }
 function draw(part='',direction=1,offset=0){
 if(screen!=='work')return
 let n=slot(),t=elapsed()%75
-if(view!=null&&(lastSlot!==n||lastPhase!==(t>=60))){
+if(run.preparedFor!=null&&(t<60||run.preparedFor!==n+1))delete run.preparedFor
+if(view!=null&&(lastSlot!==n||lastPhase!==(t>=60)&&run.preparedFor!==n+1)){
  direction=view<=lastSlot?1:-1;view=null;part='both';offset=0
  if(modal.open&&modal.dataset?.past)closeBox()
 }
-const arriving=part==='top'&&!lastPhase&&t>=60&&view==null
- const arrived=part==='bottom'&&resultOpen(lastSlot)&&lastSlot!==n&&view==null
- if(t<60||resultState?.index!==n)resultState=null
- if(advanceTimer){clearTimeout(advanceTimer);advanceTimer=0}
- if(slideState){slideState=null}
  if(modal.open&&modal.className==='reviewPanel'&&(n!==lastSlot||!$('reviewTime')&&!readyOnly())){
   const list=modal.querySelector('.reviewList'),offset=list?.scrollTop,height=list?.scrollHeight
   review()
@@ -764,58 +696,24 @@ const arriving=part==='top'&&!lastPhase&&t>=60&&view==null
  }
  lastSlot=n;lastPhase=t>=60
 
-const root=$('work'),sel=part==='top'?'.machine .station':part==='bottom'?'.stationPage > section:last-child':'.stationPage'
-const origin=arriving?movingTitle(root):null
- const old=part&&root.firstElementChild&&root.querySelector(sel)
+const root=$('work'),sel='.stationPage',old=part&&root.firstElementChild
 $('lapContext').hidden=view==null
 if(view!=null)$('lapContext').textContent=(view<=n?'Past':'Preview')+' \u00b7 Lap '+lapAt(view)
 $('workNav').querySelector('.finishWorkout').hidden=readyOnly()||live()||view!=null
 root.innerHTML=panels()
 $('backLive').hidden=view==null
 
-if(arriving&&canAdvance(n)&&typeof setTimeout==='function'){
-  const session=run
-  advanceTimer=setTimeout(()=>{advanceTimer=0;if(session===run&&!modal.open&&!drag&&canAdvance(n))advanceEntry(n)},900)
- }
- if(origin)animateTitle(root,origin)
- else if(old&&old.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+scheduleAdvance(n)
+if(old&&old.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
 const fresh=root.querySelector(sel),width=root.clientWidth
-const duration=part==='bottom'?Math.max(95,390*(1-Math.abs(offset)/width)):part==='both'?Math.max(105,290*(1-Math.abs(offset)/width)):350
+const duration=Math.max(105,290*(1-Math.abs(offset)/width))
 const opt={duration,easing:'cubic-bezier(.22,.72,.22,1)',fill:'both'}
 old.inert=true;old.setAttribute('aria-hidden','true')
 Object.assign(old.style,{position:'absolute',top:fresh.offsetTop+'px',left:'0',width:'100%',height:fresh.offsetHeight+'px',margin:'0',pointerEvents:'none',zIndex:3})
-if(part==='top')fresh.parentElement.append(old);else root.append(old)
+root.append(old)
 const slide=(el,from,to)=>el.animate([{transform:'translateX('+from+'px)'},{transform:'translateX('+to+'px)'}],opt)
-// History belongs to the station above. Only the entry controls travel sideways.
-const graph=part==='bottom'&&fresh.querySelector('.lapGraph')
-const reversing=part==='bottom'&&direction<0&&old.querySelector('.lapGraph')
-function slideHistory(chart,reverse=false){
- const hidden={transform:'translateY(-100%)',clipPath:'inset(100% 0 0 0)',zIndex:4}
- const start=reverse?Math.min(100,offset/width*100):0
- const visible={transform:'translateY(-'+start+'%)',clipPath:'inset('+start+'% 0 0 0)',zIndex:4}
- chart.animate(reverse?[visible,hidden]:[hidden,visible],{...opt,fill:reverse?'forwards':'none'})
-}
-if(arrived&&old.querySelector?.('.resultSummary')&&fresh.querySelector?.('.entry')){
-   const entry=old.querySelector('.resultSummary'),newEntry=fresh.querySelector('.entry')
-   old.style.background='transparent';old.querySelector('.lapGraph,.nextSmile')?.style.setProperty('visibility','hidden')
-   slideState={outgoing:entry,previous:n-1};slide(entry,0,-width).onfinish=()=>{if(slideState?.outgoing===entry)slideState=null;old.remove()}
-   slide(newEntry,width,0).onfinish=e=>e.target.cancel()
-  }else{
-   if(part==='bottom'&&direction===1&&!upNext()&&n>0)slideState={outgoing:old,previous:n-1}
-   let outgoing=old,moving=fresh
-   if(graph){
-    slideHistory(graph)
-    moving=fresh.querySelector('.resultSummary')||fresh.querySelector('.entry')
-   }else if(reversing){
-    old.style.background='transparent'
-    outgoing=old.querySelector('.resultSummary')
-    slideHistory(reversing,true)
-   }
-   slide(outgoing,offset,-direction*width).onfinish=()=>{if(slideState?.outgoing===old)slideState=null;old.remove()}
-   const incoming=slide(moving,direction*width+offset,0)
-   if(part==='bottom'&&direction===1&&resultOpen(n))slideState={panel:fresh,moving}
-  incoming.onfinish=()=>{if(slideState?.panel===fresh)slideState=null;incoming.cancel()}
-  }
+slide(old,offset,-direction*width).onfinish=()=>old.remove()
+slide(fresh,direction*width+offset,0).onfinish=e=>e.target.cancel()
 }
 $('pause').innerHTML=icon(run.started==null?'play':'pause');$('pause').setAttribute('aria-label',run.ready?'Start clock':run.started==null?'Resume':'Pause')
 const track=$('track')
@@ -834,9 +732,8 @@ root.ondragstart=e=>e.preventDefault()
 
 root.addEventListener?.('click',e=>{if(performance.now()<blockUntil&&e.detail){e.preventDefault();e.stopImmediatePropagation()}},true)
 root.onpointerdown=e=>{
-  if(e.isPrimary&&e.button===0&&interceptSlide(root,e)){blockUntil=0;g=null;return}
  if(!e.isPrimary||e.button!==0||drag||g||e.target?.closest?.('input'))return
- g={result:!!e.target?.closest?.('.resultPanel'),id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,page:root.firstElementChild,w:root.clientWidth,dx:0}
+ g={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,page:root.firstElementChild,w:root.clientWidth,dx:0}
 }
 root.onpointermove=e=>{
  if(!g||e.pointerId!==g.id)return
@@ -849,10 +746,6 @@ root.onpointermove=e=>{
   root.setPointerCapture(e.pointerId)
 
  }
- if(g.result&&dx>0&&resultOpen(slot())&&dx>=26){
-   blockUntil=0;g=null;restoreEntry();return
-  }
-  if(g.result&&dx>0)return
   const dir=dx<0?1:-1
  if(g.dir!==dir){
   g.dir=dir
@@ -922,34 +815,32 @@ function typePin(field,n){
  refreshEffort(field,n)
  refreshGraph(field,n)
 }
-function changeLoad(d,n=view??slot()){
+function changeLoad(d,n=displayedSlot()){
 if(!loaded(current(n)))return
 let k=current(n),r=run.sets[n],v=r?r.load:loadFor(k)
 if(v==null)v=1
 v=clamp(v+d*pref(k).step,1,999)
 writeLoad(n,k,v);draw()
 }
-function record(value,n=view??slot(),render=true){
+function record(value,n=displayedSlot(),render=true){
 if(run.skips)delete run.skips[n];let k=current(n),p=pref(k),r=run.sets[n],target=r?.target??p.target
 run.sets[n]={n,key:k,lap:lapAt(n),value,...(idOf(k)===12?{distanceTarget:r?.distanceTarget??bikeGoal(db.unit)}:{}),...(idOf(k)===0&&value===5?{fivePlus:true}:{}),load:r?r.load:loadFor(k),target,unit:r?.unit??db.unit,manual:!!r?.manual,rating:r?.manual?r.rating:loaded(k)&&(repRange(value)?value[0]==="<"&&+value.slice(1)<=10:value<10)?'Hard':null}
-save();if(render){
-  if(canAdvance(n)){
-   draw()
-   advanceEntry(n)
-  }else draw()
- }
+save();if(render)draw()
 }
 function rateIt(v){
- const n=view??slot(),k=current(n)
+ const n=displayedSlot(),k=current(n)
  if(types[idOf(k)]==='bike')return
  let r=keepSet(n,k)
  r.rating=r.rating===v?null:v;r.manual=true; if(idOf(k)===12&&r.rating&&r.value==null)r.value=r.distanceTarget??bikeGoal(r.unit)
  save();draw()
+ const target=$('work').querySelector('.effortTarget')
+ if(target?.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  target.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.7,.25,1)'})
 }
-function clearSet(){let r=run.sets[view??slot()];if(r){r.value=null;r.manual=false;r.rating=null;delete r.fivePlus}save();draw()}
+function clearSet(){let r=run.sets[displayedSlot()];if(r){r.value=null;r.manual=false;r.rating=null;delete r.fivePlus}save();draw()}
 function otherReps(high){
- if(!isRep(current(view??slot())))return
- const n=view??slot(),t=run.sets[n]?.target??pref(current(n)).target
+ if(!isRep(current(displayedSlot())))return
+ const n=displayedSlot(),t=run.sets[n]?.target??pref(current(n)).target
  record(high?'>'+t:'<'+Math.max(1,t-5),n)
 }
 function bikeStep(unit){return unit==='m'?10:.01}
@@ -981,7 +872,7 @@ function bikeInput(field,n,goal){
  field.dataset.valid=String(+raw)
  bikeWrite(n,goal,+raw)
  refreshGraph(field,n)
- if(goal){refreshEffort(field,n);if(n===(view??slot())&&run.sets[n]?.value==null){const dist=field.closest('.stationPage')?.querySelector('.entry .ride input');if(dist){dist.defaultValue=dist.value=String(+raw);delete dist.dataset.valid}}}
+ if(goal){refreshEffort(field,n);if(n===(displayedSlot())&&run.sets[n]?.value==null){const dist=field.closest('.stationPage')?.querySelector('.entry .ride input');if(dist){dist.defaultValue=dist.value=String(+raw);delete dist.dataset.valid}}}
 }
 function bikePress(n,goal,d){
  const r=run.sets[n],u=r?.unit??db.unit,t=r?.distanceTarget??bikeGoal(u)
@@ -1015,19 +906,20 @@ function effortButtons(k,n){
  const r=run.sets[n]??{key:k,load:loadFor(k),target:pref(k).target,unit:db.unit}
  const earlier=loggedSets().some(a=>a.key===k&&a.n<n)
  return ['Easy','Good','Hard'].map(v=>{
-  const target=!earlier&&nextTarget({...r,rating:v})
   const selected=r.rating===v
+  const target=selected&&v!=='Good'&&!earlier&&nextTarget(r)
   let label=effortLabel(v),attrs='aria-pressed="'+selected+'"'
   if(target){
    const direction=Math.sign(target.to-target.from)
-   label+='<svg class="effortArrow" aria-hidden="true" viewBox="0 0 24 24"><path transform="rotate('+(-45*direction)+' 12 12)" d="M3 12H21M14 5L21 12L14 19"/></svg>'
-   attrs+=' aria-label="'+(v==='Good'?v:'Too '+v.toLowerCase())+', next workout '+['decrease','maintain','increase'][direction+1]+'"'
+   const value=escapeText(target.unit==='pin'?'Pin '+target.to:target.to+' '+target.unit)
+   label='<span class="effortTarget"><svg class="effortArrow" aria-hidden="true" viewBox="0 0 24 24"><path transform="rotate('+(-45*direction)+' 12 12)" d="M3 12H21M14 5L21 12L14 19"/></svg>'+value+'</span>'
+   attrs+=' aria-label="Too '+v.toLowerCase()+', next workout '+value+'"'
   }
   return btn("rateIt('"+v+"')",label,(v==='Hard'?'hard ':'')+(selected?'on':''),attrs)
  }).join('')
 }
 function refreshEffort(field,n){
- if(n!==(view??slot()))return
+ if(n!==(displayedSlot()))return
  const row=field.closest('.stationPage')?.querySelector('.ratings')
  if(row)row.innerHTML=effortButtons(current(n),n)
 }
@@ -1087,7 +979,7 @@ function belt(){
  for(const v of visits)v.lap??=lapAt(v.i)
  $('lapLabels').innerHTML=laps.map(j=>'<span'+(j===lap?' aria-current="true"':'')+'>Lap '+j+'</span>').join('')
  $('track').style.setProperty('--laps',laps.length)
- if(view!=null)$('returnStation').textContent=title(current(focus))
+ if(view!=null)$('returnStation').textContent=title(current(livePage()))
  $('track').className=transition?'changing':''
  function segment(k,j,buffer=false){
   const past=!buffer&&j<focus,active=!buffer&&j===focus,rest=!buffer&&j===n&&transition
@@ -1129,7 +1021,7 @@ $('counter').textContent=duration(Math.ceil(remaining))
 $('pause').style.setProperty('--remaining',(run.ready?1:remaining/(tr?15:60))+'turn')
 
 $('counter').className=run.ready?'ready':'';if(run.ready){$('counter').textContent='Ready';$('wave').style.display='none';return}
-let wave=live()&&!tr&&isRep(k)&&view==null
+let wave=live()&&!tr&&isRep(k)&&view==null&&livePage()===n
 $('wave').style.display=wave?'block':'none'
 let phase=t*reps/60
 

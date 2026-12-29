@@ -2159,3 +2159,14 @@ const examples = {
     "mi": 0.26
   }
 };
+
+// Open on a paused first lap so all five historical counts are visible.
+const demoRow = examples.prefs['6:0']
+examples.active = {
+  date: Date.now(), started: null, ready: false, t: 48,
+  anchors: [{n: 0, index: examples.order.indexOf(6)}],
+  loads: {}, sets: {
+    0: {n: 0, lap: 1, key: '6:0', value: 14, target: demoRow.target,
+        load: demoRow.load, unit: 'mi', rating: 'Good', manual: true}
+  }
+}
