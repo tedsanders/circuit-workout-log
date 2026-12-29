@@ -598,7 +598,7 @@ dialog .pick{max-height:calc(100% - 185px)}
  #track .rest.active{font-size:11.5px}
 }
 #work .entry .grid.ratings button{flex-direction:column;gap:2px;line-height:1;padding:2px}
-#work .entry .grid.ratings button small{display:block;font-size:clamp(12px,1.65dvh,14px);font-weight:550;line-height:1.05;letter-spacing:0;color:inherit}
+#work .nextTarget{font-size:13px;font-weight:650;color:#493724;letter-spacing:0}
 #work .machine .pinField .pinWeight,#modal .configRow .pinWeight{flex:0 0 auto;text-align:left;align-self:center;white-space:nowrap;line-height:1}
 #work .machine .step label.pinField:has(.pinWeight:not(:empty)),#modal .pinField .configValue{gap:6px;align-items:center}
 @media(max-width:375px){#work .machine .step label.pinField:has(.pinWeight:not(:empty)){gap:4px}}

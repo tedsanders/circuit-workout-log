@@ -723,7 +723,7 @@ const u=r?.unit??db.unit
 body='<div class="row label"><span>How far?</span>'+(switching?'<small>Target '+(r?.distanceTarget??bikeGoal(u))+' '+u+'</small>':'')+'</div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
 }
 if(type!=='bike'){
-body+='<div class="row label"><span>How hard?</span></div><div class="grid ratings">'+['Easy','Good','Hard'].map(v=>btn("rateIt('"+v+"')",effortLabel(v)+changeCaption(k,i,l,v),(v==='Hard'?'hard ':'')+(rate===v?'on':''),'aria-pressed="'+(rate===v)+'"')).join('')+'</div>'
+body+='<div class="row label"><span>How hard?</span><span class="nextTarget" role="status"></span></div><div class="grid ratings">'+['Easy','Good','Hard'].map(v=>btn("rateIt('"+v+"')",effortLabel(v),(v==='Hard'?'hard ':'')+(rate===v?'on':''),'aria-pressed="'+(rate===v)+'"')).join('')+'</div>'
 }
 
 
@@ -918,7 +918,7 @@ function typePin(field,n){
  field.dataset.valid=String(v)
  writeLoad(n,k,v)
  refreshPin(field,k,v)
- refreshCaptions(field,n)
+
  refreshGraph(field,n)
 }
 function changeLoad(d,n=view??slot()){
@@ -936,6 +936,7 @@ save();if(render){
    draw()
    advanceEntry(n)
   }else draw()
+  if(r?.manual&&r.value==null)showNextTarget(run.sets[n])
  }
 }
 function rateIt(v){
@@ -943,7 +944,7 @@ function rateIt(v){
  if(types[idOf(k)]==='bike')return
  let r=keepSet(n,k)
  r.rating=r.rating===v?null:v;r.manual=true; if(idOf(k)===12&&r.rating&&r.value==null)r.value=r.distanceTarget??bikeGoal(r.unit)
- save();draw()
+ save();draw();showNextTarget(r)
 }
 function clearSet(){let r=run.sets[view??slot()];if(r){r.value=null;r.manual=false;r.rating=null;delete r.fivePlus}save();draw()}
 function otherReps(high){
@@ -980,7 +981,7 @@ function bikeInput(field,n,goal){
  field.dataset.valid=String(+raw)
  bikeWrite(n,goal,+raw)
  refreshGraph(field,n)
- if(goal){refreshCaptions(field,n);if(n===(view??slot())&&run.sets[n]?.value==null){const dist=field.closest('.stationPage')?.querySelector('.entry .ride input');if(dist){dist.defaultValue=dist.value=String(+raw);delete dist.dataset.valid}}}
+ if(goal){if(n===(view??slot())&&run.sets[n]?.value==null){const dist=field.closest('.stationPage')?.querySelector('.entry .ride input');if(dist){dist.defaultValue=dist.value=String(+raw);delete dist.dataset.valid}}}
 }
 function bikePress(n,goal,d){
  const r=run.sets[n],u=r?.unit??db.unit,t=r?.distanceTarget??bikeGoal(u)
@@ -996,32 +997,31 @@ function effortDelta(v){return v==='Easy'?1:v==='Hard'?-1:0}
 function effortLabel(v,separator="<br>"){
  return v==='Good'?v:'<span>Too'+separator+v.toLowerCase()+'</span>'
 }
-function changeCaption(k,i,l,v){
- const d=effortDelta(v),r=run.sets[i],id=idOf(k)
- if(!d||id===0||[...Object.values(run.sets),...run.retained||[]].some(a=>a.key===k&&a.n<i&&a.value!=null))return ''
- let delta,unit
- if(loaded(k)){
-  delta=adjustedPin(k,l,d)-l
-  unit=Math.abs(delta)===1?'pin':'pins'
- }else if(id===12){
-  unit=r?.unit??db.unit
-  const t=r?.distanceTarget??bikeGoal(unit)
-  if(db.bikeTargets?.[unit]!=null&&db.bikeTargets[unit]!==t)return ''
-  delta=bikeNumber(bikeAdjust(t,d,unit)-t)
- }else{
-  const t=r?.target??pref(k).target
-  if(t!==pref(k).target)return ''
-  delta=clamp(t+d,5,40)-t
-  unit='rep'
+function nextTarget(r){
+ const k=r.key,d=effortDelta(r.rating)
+ if(loaded(k)&&r.load!=null){
+  return {from:r.load,to:adjustedPin(k,r.load,d),unit:'pin'}
  }
- return delta?'<small>('+(delta>0?'+':'−')+Math.abs(delta)+' '+unit+')</small>':''
+ if(idOf(k)===12){
+  const from=r.distanceTarget??bikeGoal(r.unit)
+  if(db.bikeTargets?.[r.unit]!=null&&db.bikeTargets[r.unit]!==from)return
+  return {from,to:bikeAdjust(from,d,r.unit),unit:r.unit}
+ }
+ if(isRep(k)&&!loaded(k)&&pref(k).target===r.target){
+  return {from:r.target,to:clamp(r.target+d,5,40),unit:'reps'}
+ }
 }
-function refreshCaptions(field,n){
- if(n!==(view??slot()))return
- const row=field.closest('.stationPage')?.querySelector('.ratings')
- if(!row?.children)return
- const k=current(n),l=run.sets[n]?.load??loadFor(k)
- for(const [j,v] of [[0,'Easy'],[2,'Hard']])row.children[j].innerHTML=effortLabel(v)+changeCaption(k,n,l,v)
+function showNextTarget(r){
+ if(!r?.rating||r.value==null||r.n!==(view??slot()))return
+ const first=loggedSets().filter(a=>a.key===r.key).sort((a,b)=>a.n-b.n)[0]
+ if(first!==r)return
+ const target=nextTarget(r),label=$('work').querySelector('.stationPage .nextTarget')
+ if(!target||!label)return
+ const {from,to,unit}=target
+ const arrow=to>from?'\u2197':to<from?'\u2198':'\u2192'
+ const value=unit==='pin'?'Pin '+to:to+' '+unit
+ label.textContent='Next workout '+arrow+' '+value
+ setTimeout(()=>label.textContent='',3000)
 }
 
 function toggleClock(){if(drag)return;rememberPaint();if(run.ready){run.ready=false;run.date=Date.now();stayAwake()}run.t=elapsed();run.inkCursor=run.t;run.started=run.started==null?Date.now():null;save();draw()}
@@ -1139,19 +1139,12 @@ let sets=loggedSets().sort((a,b)=>a.n-b.n)
 for(const r of sets)r.lap??=lapAt(r.n)
 let seen=new Set()
 for(let r of sets){let k=r.key;if(seen.has(k))continue;seen.add(k)
-const d=effortDelta(r.rating)
-if(idOf(k)===12){
- const goals=db.bikeTargets??={}
- const t=r.distanceTarget??bikeGoal(r.unit)
- if(goals[r.unit]==null||goals[r.unit]===t)goals[r.unit]=bikeAdjust(t,d,r.unit)
- continue
+ const target=nextTarget(r)
+ if(!target)continue
+ if(target.unit==='pin')pref(k).load=target.to
+ else if(target.unit==='reps')pref(k).target=target.to
+ else (db.bikeTargets??={})[target.unit]=target.to
 }
-if(!loaded(k)){
- if(isRep(k)&&d&&pref(k).target===r.target)pref(k).target=clamp(r.target+d,5,40)
- continue
-}
-if(r.load==null)continue
-let p=pref(k);p.load=adjustedPin(k,r.load,d)}
 db.sessions.push({date:run.date,seconds:Math.floor(elapsed()+(run.rewound||0)),skips:run.skips||{},bypasses:run.bypasses||[],sets});run=db.active=null;save();home();notice(persistent?'Workout saved on this device':'Saved in memory only')
 }
 function describe(r){
