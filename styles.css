@@ -1,5 +1,5 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#282421;--accent:#b34108;--light:#f3eee8;--line:#e6ddd2;--muted:#6e6055;--paper:#fffcf8;--orange:#ff893d;--gold:#ffe4ae;font-variant-numeric:tabular-nums}
+:root{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#282421;--accent:#b34108;--light:#f3eee8;--line:#e6ddd2;--muted:#6e6055;--paper:#fffcf8;--orange:#ff893d;--gold:#f8e3b3;font-variant-numeric:tabular-nums}
 body{margin:0;display:grid;place-items:center;background:#edeae6;min-height:100dvh}
 #phone{width:min(100vw,452px);background:var(--paper);height:100dvh;position:relative;overflow:hidden;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 @media(min-width:510px) and (min-height:745px){#phone{height:min(94dvh,895px);border-radius:30px;box-shadow:0 14px 50px #2b201916,0 0 0 1px #2b20190f}}
@@ -526,7 +526,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #track .pastId{font-weight:750;display:grid;place-items:center;min-width:24px;height:100%;font-size:14px}
 #track .seg.current b{background:var(--orange);font-weight:750;color:#24160e}
 #track .seg.inspected b{box-shadow:inset 0 0 0 2px white}
-#track .rest{background:#f8e3b3}
+#track.changing .seg.current b{background:var(--future);color:var(--future-ink)}
 #track .rest.active{background:var(--sun);color:#3c2b0a}
 footer:has(.changing) #counter{color:var(--sun)}
 #pace .returnLive{color:#ffd1ad;border:1px solid #885434;line-height:1.25}
@@ -596,7 +596,22 @@ footer:has(.changing) #counter{color:var(--sun)}
 #work .completed.receiving{overflow:visible}
 #work .receiving .previous img,#work .receiving .previous h3{position:relative;z-index:5;pointer-events:none}
 #work .graphExit{position:absolute;left:0;right:0;overflow:hidden;pointer-events:none;z-index:3;background:transparent}
-#work .stationPage .machine,#work .lapGraph{background:var(--tile)}
+/* Match the displayed station and its results to the timeline. */
+#work .stationPage{--station:var(--orange);--transition:var(--gold)}
+#work .historyPage{--station:var(--rose)}
+#work .previewPage,#work .stationPage:has(>.machine[aria-label="Upcoming station"]){--station:var(--future)}
+#work .stationPage:has(>.machine[aria-label="Upcoming station"]){--transition:var(--sun)}
+#work .stationPage .machine,#work .lapGraph,#work .nextSmile{
+ --tile:var(--station);--small-label:#392514;--muted:#453322;background:var(--station)
+}
+#work .stationPage .activeEntry,#work .stationPage .completed,#work .stationPage .previous{background:var(--transition)}
+#work .machine .stationId{background:#fffaf0;color:#352519}
+#work .machine .finishWorkout{color:#542308}
+#work .lapGraph text{fill:#3b2c20}
+#work .lapGraph svg>path[stroke-width="1"]{stroke:#39251440}
+#work .lapGraph svg>path[stroke-width="1.8"]{stroke:#664630}
+#work .lapGraph rect{fill:white;fill-opacity:.32}
+#work .lapGraph circle[stroke="none"]{stroke:#fff9ed;stroke-width:1.4}
 #work .graphExit .lapGraph{height:100%}
 #work .resultPanel .nextSmile{min-height:0;flex:1;display:grid;place-items:center;grid-template-rows:minmax(0,1fr)}
 #work .resultPanel .resultSummary{display:flex;flex-direction:column;justify-content:center;overflow:visible;flex:1;padding:0;min-height:0}
