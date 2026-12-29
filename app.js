@@ -388,7 +388,7 @@ function lapGraph(k,lap,n=null){
  const convert=v=>lbs?stackInfo(k,v).weight:loaded(k)?'Pin '+v:id===12?(unit==='m'?v:v.toFixed(2))+' '+unit:v
  const top=compact?19:32,bottom=compact?83:106
  const height=compact?100:160
- const width=compact?346:Math.max(244,rows.length*56),left=compact?(loaded(k)?100:id===12?120:74):0
+ const width=compact?346:Math.max(244,rows.length*56),left=compact?(id===0?66:id===12?62:loaded(k)?52:32):0
  const lo=values.reduce((a,b)=>Math.min(a,b),Infinity),hi=values.reduce((a,b)=>Math.max(a,b),-Infinity)
  let parts=[],links=[],labels=[],prior=null
  const text=(x,y,v,size=12,color='#685f5a',anchor='middle',weight=500)=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" text-anchor="'+anchor+'" font-weight="'+weight+'">'+escapeText(v)+'</text>'
@@ -414,11 +414,10 @@ function lapGraph(k,lap,n=null){
   low=bikeNumber(start*quantum)
   high=bikeNumber((start+span)*quantum)
   const ticks=Array.from({length:count+1},(_,i)=>bikeNumber((start+Math.round(i*span/count))*quantum))
-  parts.push(text(1,55,metric,12,'#615951','start',600))
   for(const tick of ticks){
    const y=yFor(tick)
-   const tickLabel=id===0&&tick===5&&rows.some(a=>a.r?.fivePlus)?'5+':convert(tick)
-   parts.push(text(left-7,y+4,tickLabel,String(tickLabel).length>7?10:12,'#70675e','end'))
+   const tickLabel=id===0?(tick===5&&rows.some(a=>a.r?.fivePlus)?'5+':tick)+(tick===1?' break':' breaks'):convert(tick)
+   parts.push(text(left-7,y+4,tickLabel,id!==0&&String(tickLabel).length>7?10:12,'#70675e','end'))
    links.push('<path d="M'+left+' '+y+'H'+width+'" stroke="#e2dbd3" stroke-width="1"/>')
   }
  }
