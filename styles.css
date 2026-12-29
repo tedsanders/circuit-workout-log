@@ -610,7 +610,7 @@ footer:has(.changing) #counter{color:var(--sun)}
 #work .lapGraph text{fill:#3b2c20}
 #work .lapGraph svg>path[stroke-width="1"]{stroke:#39251426}
 #work .lapGraph svg>path[stroke-width="1.8"]{stroke:#887f73}
-#work .lapGraph rect{fill:#ff9533;fill-opacity:.2}
+#work .lapGraph rect{fill:var(--transition);fill-opacity:1}
 #work .lapGraph circle[stroke="none"]{stroke:#fff9ed;stroke-width:1.4}
 #work .graphExit .lapGraph{height:100%}
 #work .resultPanel .nextSmile{min-height:0;flex:1;display:grid;place-items:center;grid-template-rows:minmax(0,1fr)}
