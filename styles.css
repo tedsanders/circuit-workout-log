@@ -654,3 +654,20 @@ footer:has(.changing) #counter{color:var(--sun)}
  #work header .context{font-size:13px;text-align:center}
 }
 #work .lapGraph,#work .previous{flex-shrink:1;min-height:36px}
+
+#modal.reviewPanel[open]{display:flex;flex-direction:column;overflow:hidden}
+.reviewStats{display:flex;justify-content:space-around;background:var(--light);padding:12px 0;margin-bottom:10px}
+.reviewStats span{font-size:13px;color:var(--muted);text-align:center}
+.reviewStats b{display:block;color:#282421;font-size:22px;margin-bottom:2px}
+.reviewList{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.reviewList h3{position:sticky;top:0;background:var(--paper);margin:0;padding:9px 0;border-bottom:2px solid var(--line);font-size:16px}
+.reviewRow{display:flex;align-items:center;gap:9px;width:100%;padding:11px 0;border-bottom:1px solid var(--line);text-align:left;font-size:15px;font-weight:400}
+.reviewRow small{min-width:38px;color:var(--muted)}
+.reviewDetails{flex:1;min-width:0;overflow-wrap:anywhere}
+.reviewDetails>span{display:block;font-size:14px;margin-top:4px;color:var(--muted)}
+.missing .reviewDetails>span{color:var(--accent);font-weight:650}
+.reviewEffort{padding:5px 7px;font-size:13px;font-weight:650}
+.reviewEffort.Easy{background:#d8f3e9;color:#105840}
+.reviewEffort.Good{background:#ffedcd;color:#713e00}
+.reviewEffort.Hard{background:#ffe2e4;color:#8d202a}
+.reviewPanel .primary{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;min-height:50px;flex:none}

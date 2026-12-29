@@ -299,12 +299,36 @@ view=null
 if(direction){draw('both',direction,offset)}else work()
 }
 function move(d,offset=0){jump(mod(db.order.indexOf(at(slot()+(selectingNext()?1:0)))+d),d,offset)}
+function loggedSets(){
+ return [...(run.retained||[]),...Object.values(run.sets)].filter(r=>r.value!=null)
+}
 function review(){
-let n=slot()
-show('This workout','<div class="pick">'+Array.from({length:Math.min(300,n+1)},(_,i)=>{
-let j=n-i,k=current(j),r=run.sets[j]
-return btn('inspect('+j+')','<small>'+duration(j*75)+'</small><span class="fill">'+title(k)+'</span><b>'+(skipped(j)?'Skipped':r?.value!=null?describe(r):j===n?'Now':'—')+'</b>','item')
-}).join('')+'</div>')
+ if(readyOnly())return show('This workout','<p>Start the clock to review your stations here.</p>','reviewPanel')
+ const n=slot(),rows=[]
+ let missed=0,lastLap
+ function addRow(j,k,r,lap,archived=false){
+  if(lap!==lastLap)rows.push('<h3>Lap '+lap+'</h3>')
+  lastLap=lap
+  const bike=types[idOf(k)]==='bike'
+  const missing=!archived&&j<n&&!skipped(j)&&!bike&&r?.value==null
+  if(missing)missed++
+  const result=r?.value!=null?describe(r):skipped(j)?'Skipped':missing?'Missing entry':j===n?'Now':'Timed station'
+  const rating=r?.rating
+  const effort=rating?'<span class="reviewEffort '+rating+'">'+effortLabel(rating,' ')+'</span>':''
+  const content='<small>'+duration(j*75)+'</small><span class="reviewDetails"><b>'+escapeText(title(k))+'</b><span>'+escapeText(result)+'</span></span>'+effort
+  rows.push(archived?'<div class="reviewRow">'+content+'</div>':btn('inspect('+j+')',content,'reviewRow'+(missing?' missing':'')))
+ }
+ const retained=new Map()
+ for(const r of run.retained||[]){
+  if(!retained.has(r.n))retained.set(r.n,[])
+  retained.get(r.n).push(r)
+ }
+ for(let j=n;j>=0;j--){
+  addRow(j,current(j),run.sets[j],run.sets[j]?.lap??lapAt(j))
+  for(const r of retained.get(j)||[])addRow(j,r.key,r,r.lap??lapAt(j),true)
+ }
+ const stats='<div class="reviewStats"><span><b id="reviewTime">'+duration(elapsed()+(run.rewound||0))+'</b>Elapsed</span><span><b>'+loggedSets().length+'</b>Sets logged</span><span><b>'+missed+'</b>Missing</span></div>'
+ show('This workout',stats+'<div class="reviewList">'+rows.join('')+'</div>'+btn('finishBox()',icon('finish',18)+' Finish workout','primary'),'reviewPanel')
 }
 function inspect(n){view=n===slot()?null:n;work()}
 function adjacent(d){
@@ -720,6 +744,14 @@ const arriving=part==='top'&&!lastPhase&&t>=60&&view==null
  if(t<60||resultState?.index!==n)resultState=null
  if(advanceTimer){clearTimeout(advanceTimer);advanceTimer=0}
  if(slideState){slideState=null}
+ if(modal.open&&modal.className==='reviewPanel'&&(n!==lastSlot||!$('reviewTime')&&!readyOnly())){
+  const list=modal.querySelector('.reviewList'),offset=list?.scrollTop,height=list?.scrollHeight
+  review()
+  if(offset){
+   const updated=modal.querySelector('.reviewList')
+   updated.scrollTop=offset+updated.scrollHeight-height
+  }
+ }
  lastSlot=n;lastPhase=t>=60
 
 const root=$('work'),sel=part==='top'?'.machine .station':part==='bottom'?'.stationPage > section:last-child':'.stationPage'
@@ -930,8 +962,8 @@ function adjustedPin(k,pin,d){
  return clamp(pin+d*pref(k).step,1,max&&pin<=max?max:999)
 }
 function effortDelta(v){return v==='Easy'?1:v==='Hard'?-1:0}
-function effortLabel(v){
- return v==='Good'?v:'<span>Too<br>'+v.toLowerCase()+'</span>'
+function effortLabel(v,separator="<br>"){
+ return v==='Good'?v:'<span>Too'+separator+v.toLowerCase()+'</span>'
 }
 function changeCaption(k,i,l,v){
  const d=effortDelta(v),r=run.sets[i],id=idOf(k)
@@ -1034,6 +1066,10 @@ function belt(){
 function heightAt(phase){let u=(phase%1+1)%1;return 41-34*(1-Math.cos(Math.PI*(u<.375?u/.375:(1-u)/.625)))/2}
 function clock(){
 let e=elapsed(),t=e%75,n=Math.floor(e/75),tr=t>=60
+if(modal.open&&$('reviewTime')){
+ const time=duration(e+(run.rewound||0))
+ if($('reviewTime').textContent!==time)$('reviewTime').textContent=time
+}
 if(drag?.route&&drag.n!==n)drag=null
 if(n!==lastSlot||tr!==lastPhase){
  if(n>lastSlot&&lastSlot>=0)rememberFinished(lastSlot)
@@ -1056,12 +1092,12 @@ if(wave){let d='';for(let x=0;x<=200;x+=2)d+=(x?'L':'M')+x+' '+heightAt(phase+(x
 setInterval(()=>{if(screen==='work'&&!document.hidden)clock()},40)
 window.addEventListener('resize',()=>{if(screen==='work')belt();positionPanel()})
 function finishBox(){
-let count=[...(run.retained||[]),...Object.values(run.sets)].filter(r=>r.value!=null).length
+let count=loggedSets().length
 show('Finish workout?', '<div class="card">'+duration(elapsed()+(run.rewound||0))+' elapsed · '+count+(count===1?' set':' sets')+' logged</div>'+btn('finish()','Save workout','primary')+btn('closeBox()','Keep going','secondary'),'quickMenu')
 }
 function discard(){if(confirm('Discard this workout and its entries?')){run=db.active=null;save();home()}}
 function finish(){
-let sets=[...(run.retained||[]),...Object.values(run.sets)].filter(r=>r.value!=null).sort((a,b)=>a.n-b.n)
+let sets=loggedSets().sort((a,b)=>a.n-b.n)
 for(const r of sets)r.lap??=lapAt(r.n)
 let seen=new Set()
 for(let r of sets){let k=r.key;if(seen.has(k))continue;seen.add(k)
