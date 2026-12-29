@@ -709,7 +709,7 @@ let head=machinePanel(switching?n+1:i,switching,preview,browsing)
 let body='',value=r?.value,rate=r?.rating
 if(isRep(k)){
 let a=r?.target??p.target,low=Math.max(1,a-5),other=value!=null&&(repRange(value)?value!=='<'+low&&value!=='>'+a:value<low||value>a)
-body=`<div class="row label"><span>Reps${other?' · '+escapeText(value):''}</span>${value!=null?btn('clearSet()','Clear','link'):''}</div><div class="grid">${[btn('otherReps(0)','&lt;'+low,value==='<'+low?'on':''),
+body=`<div class="row label"><span>Reps reached${other?' · '+escapeText(value):''}</span>${value!=null?btn('clearSet()','Clear','link'):''}</div><div class="grid">${[btn('otherReps(0)','&lt;'+low,value==='<'+low?'on':''),
 ...Array.from({length:a-low+1},(_,j)=>btn('record('+(low+j)+')',low+j,value===low+j?'on':'')),btn('otherReps(1)','&gt;'+a,value==='>'+a?'on':'')].join('')}</div>`
 }else if(type==='breaks'){
 body='<div class="row label"><span>Breaks</span>'+(value!=null?btn('clearSet()','Clear','link'):'')+'</div><div class="grid plank">'+[0,1,2,3,4,5].map(v=>{const chosen=value!=null&&Math.min(5,value)===v;return btn('record('+v+')',v===5?'5+':v,chosen?'on':'','aria-pressed="'+chosen+'"')}).join('')+'</div>'
@@ -718,7 +718,7 @@ const u=r?.unit??db.unit
 body='<div class="row label"><span>Distance ridden</span>'+(switching?'<small>Target '+(r?.distanceTarget??bikeGoal(u))+' '+u+'</small>':'')+'</div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
 }
 if(type!=='bike'){
-body+='<div class="row label"><span>Effort</span></div><div class="grid ratings">'+['Easy','Good','Hard'].map(v=>btn("rateIt('"+v+"')",effortLabel(v)+changeCaption(k,i,l,v),(v==='Hard'?'hard ':'')+(rate===v?'on':''),'aria-pressed="'+(rate===v)+'"')).join('')+'</div>'
+body+='<div class="row label"><span>Effort expended</span></div><div class="grid ratings">'+['Easy','Good','Hard'].map(v=>btn("rateIt('"+v+"')",effortLabel(v)+changeCaption(k,i,l,v),(v==='Hard'?'hard ':'')+(rate===v?'on':''),'aria-pressed="'+(rate===v)+'"')).join('')+'</div>'
 }
 
 
