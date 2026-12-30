@@ -308,12 +308,10 @@ dialog .pick{max-height:calc(100% - 185px)}
 @media(min-width:510px) and (max-height:850px){#work{--summary:84px}}
 
 .pinBadge{display:inline-flex;align-items:center;gap:4px;line-height:1.1}
-.pinField[data-band="red"] .pinBadge{background:#b82528;color:white}
-.pinField[data-band="blue"] .pinBadge{background:#182f74;color:white}
-.pinField[data-band="white"] .pinBadge{background:white;color:#252526}
-#work .machine .pinField:not([data-band=""]) .pinBadge{
- padding:0 8px;height:1.55em;font-size:calc(var(--metric) - 1px);border-radius:7px;letter-spacing:-.02em
-}
+.pinField[data-band="red"]{--band:#b82528}
+.pinField[data-band="blue"]{--band:#182f74}
+.pinField[data-band="white"]{--band:white}
+
 #work .machine .pinField .pinBadge input{height:1.4em;background:transparent;color:inherit}
 
 #modal .configRow input:focus{outline:2px solid var(--orange);outline-offset:1px}
@@ -340,11 +338,6 @@ dialog .pick{max-height:calc(100% - 185px)}
 }
 
 #modal{position:fixed;inset:auto;margin:0;z-index:8;padding:10px 18px 16px;overscroll-behavior:contain}
-#modal.quickMenu{border:1px solid var(--line);border-radius:18px;padding:8px 15px 12px;box-shadow:0 8px 34px #2b211e26}
-#modal.quickMenu header{margin:0}
-#modal.quickMenu h2{font-size:19px}
-#modal.quickMenu .item{min-height:46px}
-#modal.quickMenu .item:last-child{border:0}
 #modal .pick{max-height:calc(100% - 160px)}
 #modal .progressPanel,.progressPanel #plots{padding-bottom:8px}
 #modal .item b{overflow-wrap:anywhere}
@@ -418,7 +411,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .entry .ride{flex:1;min-height:calc(var(--cell) * 2 + 6px)}
 #work .machine .details h2{align-self:stretch;display:flex;align-items:center}
 
-:root{--tile:#f5f1eb;--tile-rule:#e2dbd2;--control:#655e56;--small-label:#635a51;--side:12px;--adjust-size:50px}
+:root{--tile:#f5f1eb;--tile-rule:#e2dbd2;--control:#514940;--small-label:#483d34;--side:12px;--adjust-size:50px}
 #work .machine .details{--inset:var(--side);grid-template-rows:minmax(0,1fr) var(--adjust-size) 12px var(--adjust-size)}
 #work .machine .details>.step,#work .machine .goalRow:not(:empty){margin-inline:var(--side)}
 #work .machine .details>.step::before,#work .machine .goalRow:not(:empty)::before{inset:-6px calc(-1 * var(--side));background:var(--tile)}
@@ -428,7 +421,10 @@ dialog .pick{max-height:calc(100% - 185px)}
  font-size:14px;font-weight:600;color:var(--small-label);letter-spacing:0;line-height:18px
 }
 #work .machine .step label,#work .machine .staticGoal{padding-top:18px;font-weight:650}
-#work .machine .pinField:not([data-band=""]) .pinBadge,#modal .pinField:not([data-band=""]) .pinBadge{font-size:inherit;height:1.34em;padding:0 10px;border-radius:999px}
+.pinField:is([data-band="red"],[data-band="white"],[data-band="blue"]) .pinBadge::after{
+ content:"";flex:none;width:.58em;height:.58em;border-radius:50%;background:var(--band);
+ box-shadow:inset 0 0 0 1px #26160833
+}
 #work .machine .step button,#work .entry .ride button,#modal .adjustButton{
  background:white;border:1px solid #d6d0c9;color:var(--control);border-radius:10px;box-shadow:none
 }
@@ -584,8 +580,8 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .stationPage .activeEntry{background:var(--transition)}
 
 #work .lapGraph svg>text{fill:#3b2c20}
-#work .lapGraph svg>path[stroke-width="1"]{stroke:#39251426}
-#work .lapGraph svg>path[stroke-width="1.8"]{stroke:#887f73}
+#work .lapGraph svg>path[stroke-width="1"]{stroke:#39251415}
+#work .lapGraph svg>path[stroke-width="1.8"]{stroke:#887f73;stroke-width:2.4}
 #work .machine .details h2{position:relative;padding-top:12px}
 #work .machine[aria-label="Upcoming station"] .details h2:before{
  content:"Next";position:absolute;left:0;top:calc(50% - 1.35em - 11px);color:#98400a
@@ -594,7 +590,10 @@ dialog .pick{max-height:calc(100% - 185px)}
  display:flex;align-items:center;font-size:13px;font-weight:650;letter-spacing:0;line-height:15px
 }
 #work .lapGraph{grid-template-rows:24px minmax(0,1fr)}
-#work .historyLabel{font-size:14px;font-weight:600;line-height:18px;color:var(--small-label);align-self:end;justify-self:start;letter-spacing:0}
+#work .historyLabel,#work .entry .label{font-size:14px;font-weight:650;line-height:18px;color:#44382e;letter-spacing:0}
+#work .historyLabel{align-self:end;justify-self:start}
+#work .lapGraph svg>text.startPrompt{fill:#713c20;font-size:21px;font-weight:800;font-style:italic;letter-spacing:-.6px}
+#work .machine .pinField .pinWeight,#modal .configRow .pinWeight{color:#544a41}
 #work .lapGraph{height:calc(var(--summary) + clamp(0px,100dvh - 805px,18px) + var(--label-room))}
 #work{--label-room:14px}
 @media(max-height:760px),(min-width:510px) and (max-height:830px){
@@ -613,10 +612,11 @@ dialog .pick{max-height:calc(100% - 185px)}
 
 #workNav{padding:0 10px 0 4px;gap:6px;margin:0}
 #workNav .ico{min-width:44px}
-#workNav #counter{width:2ch;font-variant-numeric:tabular-nums;font-size:clamp(28px,8.8vw,39px)}
+#workNav #counter{width:calc(2ch + .3em);font-variant-numeric:tabular-nums;font-size:clamp(34px,10.8vw,46px)}
+#workNav #counter:not(.ready)::before{content:":";opacity:.65;margin-right:.04em}
 #workNav #counter.ready{width:auto;font-size:clamp(22px,7vw,30px)}
 
-#workNav .finishWorkout{display:flex;align-items:center;justify-content:center;gap:6px;min-width:88px;padding:0 12px;font-size:15px;color:var(--apricot);border:1px solid #ffc59366}
+#workNav .finishWorkout{display:flex;align-items:center;justify-content:center;min-width:76px;min-height:44px;padding:0 12px;font-size:16px;color:var(--apricot);border:0;background:transparent}
 #workNav .finishWorkout:active{background:#ffffff20}
 .clockReadout{display:grid;justify-items:center;gap:2px}
 
@@ -630,28 +630,11 @@ dialog .pick{max-height:calc(100% - 185px)}
 @media(max-width:360px),(max-height:740px){
  #workNav{padding-inline:2px 12px;gap:3px}
  #pace #wave{height:35px}
- #workNav #counter{font-size:27px}
+ #workNav #counter{font-size:34px}
  #workNav #pause{margin:0 7px}
  #pace .returnLive strong{font-size:11px}
 }
 #work .lapGraph{flex-shrink:1;min-height:36px}
-
-#modal.reviewPanel[open]{display:flex;flex-direction:column;overflow:hidden}
-.reviewStats{display:flex;justify-content:space-around;background:var(--light);padding:12px 0;margin-bottom:10px}
-.reviewStats span{font-size:13px;color:var(--muted);text-align:center}
-.reviewStats b{display:block;color:#282421;font-size:22px;margin-bottom:2px}
-.reviewList{flex:1;overflow-y:auto;overscroll-behavior:contain}
-.reviewList h3{position:sticky;top:0;background:var(--paper);margin:0;padding:9px 0;border-bottom:2px solid var(--line);font-size:16px}
-.reviewRow{display:flex;align-items:center;gap:9px;width:100%;padding:11px 0;border-bottom:1px solid var(--line);text-align:left;font-size:15px;font-weight:400}
-.reviewRow small{min-width:38px;color:var(--muted)}
-.reviewDetails{flex:1;min-width:0;overflow-wrap:anywhere}
-.reviewDetails>span{display:block;font-size:14px;margin-top:4px;color:var(--muted)}
-.missing .reviewDetails>span{color:var(--accent);font-weight:650}
-.reviewEffort{padding:5px 7px;font-size:13px;font-weight:650}
-.reviewEffort.Easy{background:#dcecff;color:#163e77}
-.reviewEffort.Good{background:#d8f3e9;color:#105840}
-.reviewEffort.Hard{background:#ffe2e4;color:#8d202a}
-.reviewPanel .primary{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;min-height:50px;flex:none}
 
 @media(max-height:600px){
  .timerBar>.row{height:48px}
@@ -676,3 +659,109 @@ dialog .pick{max-height:calc(100% - 185px)}
 #work .machine .details:has(.skipUpcoming) h2.longTitle{
  font-size:min(var(--title-size),clamp(16px,calc(7.5vw - 11px),23px))
 }
+
+/* Station navigation and defaults */
+#modal.jumpPanel[open],#modal.managePanel[open]{display:flex;flex-direction:column;padding:8px var(--side) 12px}
+#modal:is(.jumpPanel,.managePanel) header{flex:none;margin:0 0 6px;gap:8px}
+#modal:is(.jumpPanel,.managePanel) h2{flex:1;font-size:20px}
+.jumpGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(50px,1fr);gap:2px;overflow:auto;overscroll-behavior:contain;flex:1}
+.jumpTile{background:var(--tile);text-align:left;padding:4px 6px;display:grid;grid-template-columns:2ch minmax(0,1fr) 34px;gap:7px;align-items:center;font-size:clamp(20px,6.2vw,26px)}
+.jumpTile img,.homeWorkout img{width:34px;height:38px;object-fit:cover;clip-path:inset(0 round 6px)}
+.jumpTile span{color:#67594c;font-weight:650;line-height:1;text-align:right;font-variant-numeric:tabular-nums}
+.jumpTile b{font-size:clamp(15px,4.4vw,18px);font-weight:650;line-height:1.1;letter-spacing:-.35px}
+.jumpTile.chosen{background:var(--apricot)}
+#modal.managePanel .pick{flex:1;max-height:none;overscroll-behavior:contain}
+#modal .stationOptions .skipDefault{display:flex;align-items:center;justify-content:space-between;min-height:46px;margin:0;cursor:pointer;font-size:16px}
+#modal .skipDefault input{accent-color:#ae4300;width:22px;height:22px;min-height:0;margin:0 8px}
+#modal .stationOptions small{display:block}
+#modal .distanceGoal{display:flex;align-items:end;gap:12px;padding-bottom:6px}
+#modal .distanceGoal label{min-width:0;flex:1}
+#modal .distanceGoal .pair{display:flex;gap:2px;margin:0}
+#modal .distanceGoal button{min-width:42px;padding:0 7px}
+@media(max-width:360px){
+ .jumpTile{grid-template-columns:2ch minmax(0,1fr) 28px;gap:5px;padding-inline:4px}
+ .jumpTile img{width:28px;height:34px}
+}
+#work .machine .details:has(.changeStart) h2{margin-right:calc(var(--side) + 74px)}
+#work .changeStart{width:66px;font-size:15px}
+@media(max-width:360px){
+ #work .machine .details:has(.changeStart) h2{font-size:15px;margin-right:calc(var(--side) + 66px)}
+ #work .changeStart{width:60px;font-size:14px}
+}
+
+/* Home occupies the same area as a station, below the running clock. */
+#modal{box-shadow:none}
+#modal.homePage[open]{display:flex;flex-direction:column;background:var(--gold);padding:0 0 var(--side)}
+.homePage h1{display:flex;align-items:center;gap:12px;padding:20px 18px;font-size:32px;letter-spacing:-1.3px}
+.homePage h1 img{width:42px;height:42px;border-radius:10px}
+.homeWorkout{display:flex;align-items:center;justify-content:flex-start;gap:13px;flex:none;background:var(--apricot);width:100%;padding:17px 20px;text-align:left;font-size:21px;letter-spacing:-.5px}
+.homeWorkout:has(img){padding-left:10px;gap:6px}
+#modal.homePage .homeWorkout:has(img){padding-left:10px}
+.homeWorkout small{display:block;margin-top:3px;font-size:15px;font-weight:500;letter-spacing:0;color:#58371f}
+.homePage nav{display:grid;flex:none;margin-bottom:var(--side)}
+.homePage .item{min-height:clamp(48px,7dvh,62px);font-size:17px;font-weight:600;background:var(--tile);padding:6px 16px;border:0}
+.homePage .homeTools{margin-top:auto;margin-bottom:0}
+.homeTools .item{font-size:15px;font-weight:500;min-height:48px;color:#514940}
+@media(max-height:740px){
+ .homePage h1{padding-block:12px;font-size:27px}
+ .homePage h1 img{width:34px;height:34px}
+ .homeWorkout{padding-block:12px}
+}
+#workNav:has(#homeToggle[aria-expanded="true"]) .finishWorkout{display:none}
+#modal.homePage .homeWorkout{border-radius:16px;margin:0 var(--side) var(--side);width:auto;padding-inline:16px}
+#modal.homePage button:focus-visible{outline-offset:-3px}
+
+#modal.sessionHistory header{position:sticky;top:-10px;background:var(--paper);z-index:1;margin:0}
+.sessionHistory details{border-bottom:1px solid var(--line)}
+.sessionHistory summary{display:flex;align-items:center;cursor:pointer;min-height:70px;list-style:none}
+.sessionHistory summary::-webkit-details-marker{display:none}
+.sessionHistory details[open] summary svg{transform:rotate(90deg)}
+.sessionHistory small{display:block;margin-top:3px}
+.sessionHistory h3{padding:7px 10px;font-size:14px;background:var(--apricot)}
+.sessionHistory .item{padding:8px 4px;gap:6px}
+.sessionHistory .effort{font-weight:650;margin:0}
+.sessionHistory .Easy{color:#164780}
+.sessionHistory .Good{color:#137459}
+.sessionHistory .Hard{color:#a83139}
+.pastEffort{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:1px;margin-top:16px}
+.pastEffort button{background:var(--light);font-size:15px;min-height:52px}
+.pastEffort [aria-pressed=true]{color:white;background:#262421}
+.historyEdit #err:empty{display:none}
+.discardWorkout{width:100%;margin-top:12px;font-size:15px}
+#modal.managePanel[open]{background:var(--gold);padding:0}
+#modal.managePanel header{margin:0;padding:7px var(--side);border-bottom:1px solid #dcd5cb}
+.stationGrid{
+ --inset:var(--side);--step-width:44px;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;
+ align-content:start;overflow-y:auto;scrollbar-width:none;background:#dcd5cb
+}
+.stationSection{min-width:0;background:var(--gold);padding-bottom:10px}
+.stationSection .jumpTile{min-height:58px;padding-inline:var(--inset);background:transparent}
+.stationSection .jumpTile span{text-align:left}
+.stationSection.remembered .jumpTile{background:var(--apricot)}
+.stationFlags{margin:0 var(--inset)}
+.goalControls{
+ display:grid;grid-template-columns:minmax(0,1fr) repeat(2,var(--step-width));
+ align-items:stretch;margin:5px var(--inset) 0
+}
+.goalText{display:flex;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0;min-height:44px}
+.goalText small{font-size:12px;line-height:1.1;color:#63584e}
+.goalText strong{font-size:15px;line-height:1.1;letter-spacing:-.4px;overflow-wrap:anywhere}
+.goalStep{font-size:24px;font-weight:500;background:var(--tile);border-radius:10px 0 0 10px}
+.goalStep+.goalStep{border-left:1px solid #dcd5cb;border-radius:0 10px 10px 0}
+#modal .stationFlags .toggleStation{display:flex;align-items:center;min-height:44px;margin:0;font-size:13px;font-weight:600;letter-spacing:-.25px;color:#302c27;line-height:1.1}
+#modal .stationFlags .toggleStation{cursor:pointer;gap:4px;justify-content:flex-start}
+#modal .toggleStation input{margin:0;width:16px;height:16px;min-height:0;flex:none;accent-color:#282421;cursor:pointer}
+.stationSection.excluded{background:#efeeeb}
+.excluded :is(.jumpTile,.goalControls){opacity:.55;filter:grayscale(1)}
+@media(max-width:375px){
+ .stationGrid{--step-width:clamp(36px,11.7vw,44px)}
+ .goalText strong{font-size:14px}
+ #modal .stationFlags .toggleStation{font-size:12px}
+}
+@media(max-width:340px){
+ .stationGrid{--inset:5px}
+ #modal .toggleStation input{width:14px;height:14px}
+}
+.jumpTile.inactiveStart{background:#e7e7e7;color:#686868;filter:grayscale(1)}
+.jumpTile.inactiveStart img{opacity:.46}

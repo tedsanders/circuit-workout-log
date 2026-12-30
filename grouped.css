@@ -3,7 +3,8 @@
   padding:0;
   margin:0;
 }
-#work .stationPage .entry .grid {
+#work .stationPage .entry .grid,
+#modal.homePage nav {
   margin-inline:var(--side);
   padding:0;
   gap:1px;
