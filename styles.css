@@ -105,7 +105,10 @@ dialog::backdrop{background:#edeae6}
 dialog .pick{max-height:calc(100% - 185px)}
 @media(min-width:510px) and (min-height:745px){dialog{height:min(94dvh,895px);border-radius:30px}}
 .primary{color:#271b13;background:#ff812e}.primary:active{background:#fa731b}.seg.current b{color:#24180f}#pause{color:#24180f}#dot{stroke:#262421;stroke-width:1.5}button:focus-visible{outline:3px solid #d85a16;outline-offset:2px}.grid.plank{grid-template-columns:repeat(3,1fr)}
-#belt{left:var(--clock-center)}#track:after{left:calc(var(--clock-center) - 1px)}#track:before{left:calc(var(--clock-center) - 6px)}
+#track{--playhead:var(--station-width,0px)}
+#belt{left:var(--playhead)}
+#track:after{left:calc(var(--playhead) - 1px)}
+#track:before{left:calc(var(--playhead) - 6px)}
 .futureClip{overflow:hidden;flex:none}#future{display:flex;width:max-content}
 #track .seg{flex:none}#track .seg b{white-space:normal;line-height:1.1;text-align:center;font-size:12px}
 #track .rest{font-size:11px}#track{touch-action:none;cursor:grab}#track:active{cursor:grabbing}
@@ -364,7 +367,7 @@ dialog .pick{max-height:calc(100% - 185px)}
  #work .machine .details>.step::before,#work .machine .goalRow:not(:empty)::before{inset:-2px -3px -2px -5px}
 }
 #counter.ready{font-size:32px}
-#phone,#phone :not(button),#modal,#modal :not(button){border-radius:0!important}
+#phone,#phone :not(button,.pinBadge),#modal,#modal :not(button,.pinBadge){border-radius:0!important}
 #phone{box-shadow:none}
 #work .machine{padding:0!important}
 #work .machine .station{margin:0;gap:0;grid-template-columns:35% minmax(0,1fr);height:calc(var(--photo) + 12px)}
@@ -425,7 +428,7 @@ dialog .pick{max-height:calc(100% - 185px)}
  font-size:14px;font-weight:600;color:var(--small-label);letter-spacing:0;line-height:18px
 }
 #work .machine .step label,#work .machine .staticGoal{padding-top:18px;font-weight:650}
-#work .machine .pinField:not([data-band=""]) .pinBadge,#modal .pinField:not([data-band=""]) .pinBadge{font-size:inherit;height:1.34em;padding:0 6px}
+#work .machine .pinField:not([data-band=""]) .pinBadge,#modal .pinField:not([data-band=""]) .pinBadge{font-size:inherit;height:1.34em;padding:0 10px;border-radius:999px}
 #work .machine .step button,#work .entry .ride button,#modal .adjustButton{
  background:white;border:1px solid #d6d0c9;color:var(--control);border-radius:10px;box-shadow:none
 }
@@ -478,10 +481,7 @@ dialog .pick{max-height:calc(100% - 185px)}
 :root{
  --inactive:#e5e5e5;--inactive-ink:#404040;--inactive-rule:#cecece;--sun:#ffe4aa
 }
-#work .machine .details h2{display:flex;align-items:center;gap:9px}
-#work .stationId{display:grid;place-items:center;width:1.52em;height:1.52em;flex:none;background:var(--orange);font-weight:750;letter-spacing:-.035em;color:#302016;font-size:.89em}
-#work .stationText{min-width:0;text-wrap:balance}
-#work .historyPage .stationId,#work .previewPage .stationId{color:var(--inactive-ink);background:#d1d1d1}
+#work .machine .details h2{text-wrap:balance}
 #work .historyPage .context,#work .previewPage .context{color:var(--inactive-ink)}
 #work .historyPage,#work .previewPage{--tile-rule:var(--inactive-rule);--small-label:var(--inactive-ink);--line:var(--inactive-rule)}
 #work .historyPage .machine,#work .historyPage .activeEntry{background:#f3f3f3;color:#303030}
@@ -502,10 +502,12 @@ dialog .pick{max-height:calc(100% - 185px)}
 }
 
 
-#work .entry .grid:not(.ratings) button.on{background:#ad4107;color:white}
+#work .entry .repBelow{--rep-color:#c6343e}
+#work .entry .repMet{--rep-color:#107858}
+#work .entry .repAbove{--rep-color:#2864b8}
+#work .entry .grid:not(.ratings) button.on{background:var(--rep-color,#ad4107);color:white}
 #track .seg.later b{background:var(--inactive);color:#303030}
-#track .seg.past b{background:var(--inactive);color:#303030;justify-content:flex-end;padding:0}
-#track .pastId{font-weight:750;display:grid;place-items:center;min-width:24px;height:100%;font-size:14px}
+#track .seg.past b{background:var(--inactive);color:#303030}
 #track .seg.current b{background:var(--apricot);font-weight:750;color:#24160e}
 #track .seg.inspected b{box-shadow:inset 0 0 0 2px white}
 #track.changing .seg.current b{background:var(--inactive);color:var(--inactive-ink)}
@@ -514,11 +516,8 @@ dialog .pick{max-height:calc(100% - 185px)}
 #pace .returnLive{color:#ffd1ad;border:1px solid #885434;line-height:1.25}
 #pace .returnLive strong{color:#ffb77d}
 @media(max-width:375px),(max-height:640px){
- #work .machine .details h2{gap:6px}
 }
-#track .beforeStart{visibility:hidden}
 #track #liveBar{box-sizing:border-box}
-#track .pastId{min-width:18px}
 #track .rest.active{position:relative;z-index:1;background:transparent;outline:none;isolation:isolate}
 #track .rest.active::before{content:"";position:absolute;inset:0;background:var(--sun);z-index:-1;outline:2px solid #fff;outline-offset:-2px}
 @media(max-width:360px){#track .rest{font-size:10px}}
@@ -583,12 +582,10 @@ dialog .pick{max-height:calc(100% - 185px)}
  --tile:var(--station);--small-label:#392514;--muted:#453322;background:var(--station)
 }
 #work .stationPage .activeEntry{background:var(--transition)}
-#work .stationPage:not(.historyPage,.previewPage) .machine:not(.upcoming) .stationId{background:var(--orange);color:#352519}
 
 #work .lapGraph svg>text{fill:#3b2c20}
 #work .lapGraph svg>path[stroke-width="1"]{stroke:#39251426}
 #work .lapGraph svg>path[stroke-width="1.8"]{stroke:#887f73}
-#work .lapGraph .todayColumn{fill:var(--transition)}
 #work .machine .details h2{position:relative;padding-top:12px}
 #work .machine[aria-label="Upcoming station"] .details h2:before{
  content:"Next";position:absolute;left:0;top:calc(50% - 1.35em - 11px);color:#98400a
@@ -616,15 +613,16 @@ dialog .pick{max-height:calc(100% - 185px)}
 
 #workNav{padding:0 10px 0 4px;gap:6px;margin:0}
 #workNav .ico{min-width:44px}
-#workNav #counter{width:auto;font-size:clamp(28px,8.8vw,39px)}
-#workNav #counter.ready{font-size:clamp(22px,7vw,30px)}
+#workNav #counter{width:2ch;font-variant-numeric:tabular-nums;font-size:clamp(28px,8.8vw,39px)}
+#workNav #counter.ready{width:auto;font-size:clamp(22px,7vw,30px)}
+
 #workNav .finishWorkout{display:flex;align-items:center;justify-content:center;gap:6px;min-width:88px;padding:0 12px;font-size:15px;color:var(--apricot);border:1px solid #ffc59366}
-.clockReadout{display:grid;justify-items:center;gap:2px}
 #workNav .finishWorkout:active{background:#ffffff20}
+.clockReadout{display:grid;justify-items:center;gap:2px}
+
 #workNav #pause{margin:0 9px}
 #workNav{padding-right:14px}
 #pace{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-inline:4px}
-#lapContext{font-size:13px;line-height:16px;font-weight:600;color:#fff0df}
 #pace #wave{height:46px}
 
 #pace .returnLive{font-size:11px;line-height:1.1;min-height:44px;overflow-wrap:anywhere}
@@ -633,7 +631,6 @@ dialog .pick{max-height:calc(100% - 185px)}
  #workNav{padding-inline:2px 12px;gap:3px}
  #pace #wave{height:35px}
  #workNav #counter{font-size:27px}
- #lapContext{font-size:12px;line-height:13px}
  #workNav #pause{margin:0 7px}
  #pace .returnLive strong{font-size:11px}
 }
@@ -665,13 +662,17 @@ dialog .pick{max-height:calc(100% - 185px)}
  #work{--cell:35px}
 }
 
+#work .stationPage{--key-width:max(48px,var(--adjust-width))}
 #work .machine .details:has(.skipUpcoming) :is(h2,.pair){
- grid-area:1/1;margin-right:calc(var(--side) + var(--adjust-size) + 8px)
+ grid-area:1/1;margin-right:calc(var(--side) + var(--key-width) + 8px)
 }
 #work .skipUpcoming{
- grid-area:1/1;place-self:center end;margin-right:var(--side);width:var(--adjust-size);height:var(--adjust-size);
- padding:0;background:#262421;color:white;font-size:14px;font-weight:650;border-radius:10px
+ grid-area:1/1;place-self:center end;margin-right:var(--side);width:var(--key-width);height:var(--adjust-size);
+ padding:0;color:var(--control);font-size:16px;font-weight:650;border-radius:13px
 }
 @media(max-width:375px){
- #work .machine .details:has(.skipUpcoming) h2{font-size:16px;gap:5px}
+ #work .machine .details:has(.skipUpcoming) h2{font-size:16px}
+}
+#work .machine .details:has(.skipUpcoming) h2.longTitle{
+ font-size:min(var(--title-size),clamp(16px,calc(7.5vw - 11px),23px))
 }

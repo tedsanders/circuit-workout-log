@@ -112,6 +112,11 @@ function migrateHip(data){
  }
  data.version=2;return data
 }
+const unrollPreview=demoMode&&document.body.hasAttribute('data-unroll')
+if(unrollPreview){
+ storage.load=initialData
+ storage.save=()=>{}
+}
 let db=migrate(storage.load()),run=db.active,screen='',view=null,drag=null,lastSlot=-1,lastPhase='',noticeTimer,wake,selected='4:0'
 const save=()=>storage.save(db)
 const key=id=>id+':'+(db.modes[id]||0)
@@ -217,7 +222,7 @@ function quickMenu(){
  show(demoMode ? 'Circuit Workout Log · Demo' : 'Circuit Workout Log',items.map(([name,label,act])=>btn(act,icon(name,19)+'<span class="fill">'+label+'</span>','item')).join(''),'quickMenu')
 }
 icons.finish='M5 21V3M5 4Q9 1 13 4T21 4V14Q17 17 13 14T5 14'
-function help(install){show(install?'Add to home screen':'About Circuit Workout Log',install?`<p>${location.protocol=='file:'?'This is the offline file. For a mobile home-screen shortcut, open a hosted copy over HTTPS first.':'On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, open Chrome’s menu and choose Add to Home screen.'}</p><p>History stays in this browser. Export it before switching devices or moving to a new address.</p>`:`<p>Choose a station, then press play when exercise begins. Swipe right on the station to review earlier sets or left to preview. The next bell brings you back to live. Swipe the timeline to change the upcoming machine, or pause to adjust the clock.</p><p>Open the menu to finish your workout. Adjust goals and weights directly on the station. The dot guides your pace. You can log reps during the switch or edit a previous station later.</p><p>Easy adds one increment next workout. Hard subtracts one. Good or no rating keeps the load. Your first logged visit to each exercise sets the next suggestion.</p><p>This prototype stores data in this browser only. Export a backup before clearing browser data.</p>`)}
+function help(install){show(install?'Add to home screen':'About Circuit Workout Log',install?`<p>${location.protocol=='file:'?'This is the offline file. For a mobile home-screen shortcut, open a hosted copy over HTTPS first.':'On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, open Chrome’s menu and choose Add to Home screen.'}</p><p>History stays in this browser. Export it before switching devices or moving to a new address.</p>`:`<p>Choose a station, then press play when exercise begins. Swipe right on the station to review earlier sets or left to preview. The next bell brings you back to live. Swipe the timeline to change the upcoming machine, or pause to adjust the clock.</p><p>Tap the square stop button to finish your workout. Adjust goals and weights directly on the station. The dot guides your pace. You can log reps during the switch or edit a previous station later.</p><p>Easy adds one increment next workout. Hard subtracts one. Good or no rating keeps the load. Your first logged visit to each exercise sets the next suggestion.</p><p>This prototype stores data in this browser only. Export a backup before clearing browser data.</p>`)}
 function startBox(index=0){
 if(run){if(readyOnly()&&index!==run.anchors[0].index){run.anchors=[{n:0,index}];save()}return work()}
 run=db.active={date:Date.now(),started:null,ready:true,t:0,anchors:[{n:0,index}],sets:{},loads:{}}
@@ -281,7 +286,7 @@ if(id===12){
  }
 }
 db.modes[id]=+k.split(':')[1]
-if(run){let n=editing,r=run.sets[n];if(at(n)==id&&r){if(k!==r.key){if(confirm('Replace this interval’s entry with the other exercise?'))delete run.sets[n];else db.modes[id]=+r.key.split(':')[1]}else{r.load=loadFor(k);r.target=p.target}}}
+if(run){let n=editing,r=run.sets[n];if(at(n)==id&&r){if(k!==r.key){if(confirm('Replace this interval’s entry with the other exercise?'))delete run.sets[n];else db.modes[id]=+r.key.split(':')[1]}else{r.load=loadFor(k);updateSetTarget(r,p.target)}}}
 save()
 if(back&&modal.querySelector('.stationOptions')){
  const scroll=modal.querySelector('.pick').scrollTop
@@ -381,6 +386,21 @@ function lapSeries(k,lap,n=null,unit=db.unit){
  }
  return series
 }
+const lowestRep=goal=>Math.max(1,goal-5)
+function repButton(value,goal){
+ if(value==null)return null
+ if(repRange(value))return value[0]==='<'?'<'+lowestRep(goal):'>'+goal
+ return value<lowestRep(goal)?'<'+lowestRep(goal):value>goal?'>'+goal:value
+}
+function updateSetTarget(r,goal){
+ // Range choices follow the keypad. Keep exact counts for history.
+ if(repRange(r.value))r.value=repButton(r.value,goal)
+ r.target=goal
+}
+function repColorClass(value,goal){
+ const count=plotValue(value)
+ return count<goal?'repBelow':count>goal?'repAbove':'repMet'
+}
 function missedGoal(value,goal){
  if(value==null||goal==null)return false
  if(repRange(value))return value[0]==='<'&&Number(value.slice(1))<=goal
@@ -388,7 +408,7 @@ function missedGoal(value,goal){
 }
 function lapGraph(k,lap,n=null){
  const compact=n!=null,id=idOf(k),unit=(compact&&run.sets[n]?.unit)||db.unit
- const rows=lapSeries(k,lap,n,unit)
+ const rows=lapSeries(k,lap,n,unit).filter(row=>row.value!=null)
  const currentGoal=isRep(k)?pref(k).target:id===12?bikeGoal(unit):null
  const values=rows.filter(a=>a.value!=null).map(a=>a.value)
  const lbs=!!stackLabels[id]?.lb&&values.every(v=>stackInfo(k,v).weight)
@@ -431,26 +451,21 @@ function lapGraph(k,lap,n=null){
  }
  for(let j=0;j<rows.length;j++){
   const {date,today,r,value,planned}=rows[j],x=left+step*(slots-rows.length+j+.5)
-  if(today&&compact){
-   links.unshift(`<rect class="todayColumn" x="${x-step*.48}" width="100%" height="${height}"/>`)
-  }else if(today)links.unshift('<rect x="'+(x-step*.48)+'" y="8" width="'+step*.96+'" height="'+(height-13)+'" fill="#ffac57" fill-opacity=".18"/>')
+  if(today&&!compact)links.unshift('<rect x="'+(x-step*.48)+'" y="8" width="'+step*.96+'" height="'+(height-13)+'" fill="#ffac57" fill-opacity=".18"/>')
   if(!compact)parts.push(text(x,height-5,dateText(date),11))
-  if(value==null){
-   prior=null;continue
-  }
   const y=yFor(value)
   const rate=r.rating||'Unrated',color=effortColors[rate]||effortColors.Unrated
   let v=!loaded(k)&&repRange(r.value)?r.value:r.fivePlus?'5+':convert(value)
   if(compact&&typeof v==='number'&&String(v).length>5)v=+v.toPrecision(3)
   const caption=planned?'Today, '+(loaded(k)?'selected weight ':'goal ')+v+' '+(loaded(k)?'':metric)+', '+rate:(today?'Today':dateText(date))+', '+describe(r)+(isRep(k)?' of '+r.target+' reps':'')+', '+rate
   labels.push(caption)
-  if(prior)links.push('<path d="M'+prior.x+' '+prior.y+'L'+x+' '+y+'" stroke="#aaa097" stroke-width="1.8" ' + (planned?'stroke-dasharray="3 3"':'') + ' fill="none"/>')
+  if(prior)links.push('<path d="M'+prior.x+' '+prior.y+'L'+x+' '+y+'" stroke="#aaa097" stroke-width="1.8" fill="none"/>')
   const goal=isRep(k)?r.target:id===12?r.distanceTarget:null
   const missed=!planned&&missedGoal(r.value,goal)
   const result=planned?'–':r.fivePlus?'5+':String(r.value)
   const font=Math.min(17,(step-5)/(.65*result.length))
   const ink=planned||!r.rating?'#625d57':color
-  const mark=`<text x="${x}" y="${y+font*.35}" font-size="${font}" font-weight="900" text-anchor="middle" fill="${ink}" paint-order="stroke" stroke="${today?'var(--transition)':compact?'var(--station)':'#fffcf8'}" stroke-width="4" stroke-linejoin="round">${escapeText(result)}</text>`
+  const mark=`<text x="${x}" y="${y+font*.35}" font-size="${font}" font-weight="900" text-anchor="middle" fill="${ink}" paint-order="stroke" stroke="${compact?'var(--station)':'#fffcf8'}" stroke-width="4" stroke-linejoin="round">${escapeText(result)}</text>`
   parts.push('<g><title>'+escapeText(caption+(missed?', goal missed':''))+'</title>'+mark+(!compact&&loaded(k)?text(x,y-12,v,String(v).length>4?11:13,'#322b27','middle',650):'')+'</g>')
   if(!compact&&id!==17&&!planned&&!today&&goal!=null&&goal!==currentGoal){
    const note=String(goal)
@@ -471,7 +486,7 @@ function work(){
 drag=null;closeBox();screen='work'
 phone.innerHTML=`<div class="timerBar"><header class="row" id="workNav">
  ${ib('quickMenu()','menu','Menu')}
- <div class="clockReadout"><b id="counter"></b><strong id="lapContext" hidden></strong></div>
+ <div class="clockReadout"><b id="counter"></b></div>
  <div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg> ${btn('finishBox()',icon('finish',18)+'Finish','finishWorkout','aria-label="Finish workout"')}<button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button>
 
 </header>
@@ -527,7 +542,18 @@ function commitRoute(d,dx){
  if(d){
   const now=slot()
   const previewKey=view!=null&&view>now?current(view):null
-  routeNext(mod(index+d),d)
+  // The current station is already pinned to the left of the editable queue.
+  const active=db.order.indexOf(at(now))
+  const step=Math.sign(d)
+  let destination=index,delta=d
+  for(let i=0;i<Math.abs(d);i++){
+   destination=mod(destination+step)
+   if(destination===active){
+    destination=mod(destination+step)
+    delta+=step
+   }
+  }
+  routeNext(destination,delta===d?d:0)
   if(previewKey!==null){
    // A timeline edit changes interval numbers. Follow the machine across lap boundaries.
    view=null
@@ -539,6 +565,7 @@ function commitRoute(d,dx){
    draw()
   }else if(livePage()>now&&view==null)draw('both',Math.sign(d))
   else belt()
+  d=delta
  }
  const strip=$('future')
  if(!strip)return
@@ -558,7 +585,7 @@ function setTarget(n,v){
   pref(k).target=v
  }
  const r=past?keepSet(n,k):run.sets[n]
- if(r)r.target=v
+ if(r)updateSetTarget(r,v)
  save()
 }
 function stepTarget(n,d){
@@ -602,11 +629,11 @@ const infoPin=stackInfo(k,l)
 let pin=type==='pin'?'<label class="pinField" data-band="'+infoPin.band+'"><span class="pinBadge"><input type="text" aria-label="Pin number" inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" value="'+(l??1)+'" onfocus="this.select()" onclick="this.select()" oninput="typePin(this,'+i+')" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onblur="this.value=this.dataset.valid??this.defaultValue"><span>Pin</span></span><span class="metricName">Weight</span><small class="pinWeight">'+infoPin.weight+'</small></label>':''
 let controls=loaded(k)?`<div class="step">${btn('changeLoad(-1,'+i+')','−','','aria-label="Lower load"')} ${pin} ${btn('changeLoad(1,'+i+')','+','','aria-label="Raise load"')}</div>`:''
 
-const skip=switching?btn('skipUpcoming('+i+')','Skip','skipUpcoming','aria-label="Skip upcoming station"'):''
-let head='<div class="station"><div class="photo"><img alt="'+title(k)+'" src="'+photos[id]+'"></div><div class="details"><h2>'+numberedTitle(k)+'</h2>'+skip+'<div class="goalRow">'+target+'</div>'+controls+'</div></div>'
+const skip=browsing==null?btn('skipStation('+i+')','Skip','skipUpcoming','aria-label="Skip station"'):''
+let head='<div class="station"><div class="photo"><img alt="'+title(k)+'" src="'+photos[id]+'"></div><div class="details"><h2'+(title(k).length>=16?' class="longTitle"':'')+'>'+escapeText(title(k))+'</h2>'+skip+'<div class="goalRow">'+target+'</div>'+controls+'</div></div>'
 if(choices[id]&&browsing==null){
 const options='<div class="pair"><b class="number">'+stationNumber(k)+'.</b>'+choices[id].map((name,j)=>btn('swapMode('+i+','+j+')',name,k===id+':'+j?'on':'soft')).join('')+'</div>'
-head=head.replace('<h2>'+numberedTitle(k)+'</h2>','').replace('<div class="details">','<div class="details dual">'+options)
+head=head.replace('<h2>'+escapeText(title(k))+'</h2>','').replace('<div class="details">','<div class="details dual">'+options)
 }
 
 return '<section class="machine" aria-label="'+(switching?'Upcoming':'Current')+' station">'+head+'</section>'
@@ -639,9 +666,21 @@ function scheduleAdvance(n){
   draw('both')
  },delay)
 }
-function skipUpcoming(n){
- if(view!=null||n!==slot()+1||livePage()!==n)return
- routeNext(mod(db.order.indexOf(at(n))+1),1)
+function skipStation(i){
+ if(view!=null||drag||livePage()!==i)return
+ if(readyOnly())return move(1)
+ const now=elapsed(),n=Math.floor(now/75),transition=now%75>=60
+ // During results entry, the next station already owns the upcoming interval.
+ if(!transition||i>n){
+  // Seek by one full cycle without changing the shared clock or rewriting the route.
+  run.t=now+75
+  run.inkCursor=run.t
+  run.rewound=(run.rewound||0)-75
+  if(live())run.started=Date.now()
+  run.ready=false
+ }
+ if(transition)run.preparedFor=i+1
+ save()
  draw('both')
 }
 
@@ -651,12 +690,18 @@ const n=slot(),i=browsing??livePage(),k=preview??current(i),id=idOf(k),p=pref(k)
 const preparing=browsing==null&&i>n
 const head=machinePanel(i,preparing,preview,browsing)
 let body='',value=r?.value
-if(isRep(k)){
-let a=r?.target??p.target,low=Math.max(1,a-5),other=value!=null&&(repRange(value)?value!=='<'+low&&value!=='>'+a:value<low||value>a)
-body=`<div class="row label"><span>How many?${other?' · '+escapeText(value):''}</span>${value!=null?btn('clearSet()','Clear','link'):''}</div><div class="grid">${[btn('otherReps(0)','&lt;'+low,value==='<'+low?'on':''),
-...Array.from({length:a-low+1},(_,j)=>btn('record('+(low+j)+')',low+j,value===low+j?'on':'')),btn('otherReps(1)','&gt;'+a,value==='>'+a?'on':'')].join('')}</div>`
-}else if(type==='breaks'){
-body='<div class="row label"><span>Breaks</span>'+(value!=null?btn('clearSet()','Clear','link'):'')+'</div><div class="grid plank">'+[0,1,2,3,4,5].map(v=>{const chosen=value!=null&&Math.min(5,value)===v;return btn('record('+v+')',v===5?'5+':v,chosen?'on':'','aria-pressed="'+chosen+'"')}).join('')+'</div>'
+if(isRep(k)||type==='breaks'){
+ const breaks=type==='breaks',goal=r?.target??p.target,low=lowestRep(goal)
+ const options=breaks?[0,1,2,3,4,5]:['<'+low,...Array.from({length:goal-low+1},(_,j)=>low+j),'>'+goal]
+ const selected=breaks?(value>=5?5:value):repButton(value,goal)
+ const countButton=v=>{
+  const chosen=selected===v
+  const label=breaks&&v===5?'5+':escapeText(v)
+  const action=chosen?'clearCount()':'record('+JSON.stringify(v)+')'
+  const state=chosen?(breaks?'on':'on '+repColorClass(v,goal)):''
+  return btn(escapeText(action),label,state,'aria-pressed="'+chosen+'"')
+ }
+ body='<div class="row label"><span>'+(breaks?'Breaks':'How many?')+'</span></div><div class="grid'+(breaks?' plank':'')+'">'+options.map(countButton).join('')+'</div>'
 }else if(type==='distance'){
 const u=r?.unit??db.unit
 body='<div class="row label"><span>How far?</span></div>'+bikeField(i,false,u,value??r?.distanceTarget??bikeGoal(u))
@@ -697,8 +742,6 @@ if(view!=null&&(lastSlot!==n||lastPhase!==(t>=60)&&run.preparedFor!==n+1)){
  lastSlot=n;lastPhase=t>=60
 
 const root=$('work'),sel='.stationPage',old=part&&root.firstElementChild
-$('lapContext').hidden=view==null
-if(view!=null)$('lapContext').textContent=(view<=n?'Past':'Preview')+' \u00b7 Lap '+lapAt(view)
 $('workNav').querySelector('.finishWorkout').hidden=readyOnly()||live()||view!=null
 root.innerHTML=panels()
 $('backLive').hidden=view==null
@@ -732,7 +775,9 @@ root.ondragstart=e=>e.preventDefault()
 
 root.addEventListener?.('click',e=>{if(performance.now()<blockUntil&&e.detail){e.preventDefault();e.stopImmediatePropagation()}},true)
 root.onpointerdown=e=>{
- if(!e.isPrimary||e.button!==0||drag||g||e.target?.closest?.('input'))return
+ if(!e.isPrimary||e.button!==0||drag||e.target?.closest?.('input'))return
+ // A press released outside the page before capture may have left a pending gesture.
+ if(g?.dir)return
  g={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,page:root.firstElementChild,w:root.clientWidth,dx:0}
 }
 root.onpointermove=e=>{
@@ -783,7 +828,10 @@ function end(e,cancel){
  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)a.page.animate([{transform:'translateX('+a.dx+'px)'},{transform:'translateX(0)'}],{duration:140,easing:'ease-out'})
 }
 root.onpointerup=e=>end(e,false)
-root.onpointercancel=root.onlostpointercapture=e=>end(e,true)
+root.onpointercancel=e=>end(e,true)
+// Touch starts with implicit capture on the child. Its loss bubbles up
+// when the station takes capture, but the swipe is still in progress.
+root.onlostpointercapture=e=>{if(e.target===root)end(e,true)}
 }
 
 function swapMode(n,j){
@@ -837,11 +885,14 @@ function rateIt(v){
  if(target?.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   target.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.7,.25,1)'})
 }
-function clearSet(){let r=run.sets[displayedSlot()];if(r){r.value=null;r.manual=false;r.rating=null;delete r.fivePlus}save();draw()}
-function otherReps(high){
- if(!isRep(current(displayedSlot())))return
- const n=displayedSlot(),t=run.sets[n]?.target??pref(current(n)).target
- record(high?'>'+t:'<'+Math.max(1,t-5),n)
+function clearCount(){
+ const r=run.sets[displayedSlot()]
+ if(!r)return
+ r.value=null
+ delete r.fivePlus
+ if(!r.manual)r.rating=null
+ save()
+ draw()
 }
 function bikeStep(unit){return unit==='m'?10:.01}
 function bikeGoal(unit){
@@ -926,7 +977,8 @@ function refreshEffort(field,n){
 
 function toggleClock(){if(drag)return;rememberPaint();if(run.ready){run.ready=false;run.date=Date.now();stayAwake()}run.t=elapsed();run.inkCursor=run.t;run.started=run.started==null?Date.now():null;save();draw()}
 function setTime(t,resume=false){run.inkCursor=t;run.ready=false;run.t=Math.max(0,t);if(resume||run.started!=null)run.started=Date.now();view=null;save();closeBox();draw()}
-function scale(){return $('track').clientWidth/180}
+const timelineSeconds=180
+function scale(){return $('track').clientWidth/timelineSeconds}
 // Keep one visit per timer interval, keyed by station even after a route change.
 function rememberPaint(){
  if(!live())return
@@ -966,9 +1018,6 @@ function strokes(visits,id,n,locked,laps){
  return '<div class="strokes" aria-hidden="true" data-station="'+id+'">'+marks+'</div>'
 }
 
-function numberedTitle(k){
- return '<span class="stationId">'+stationNumber(k)+'</span><span class="stationText">'+stationName(k)+'</span>'
-}
 function belt(){
  const n=slot(),s=scale(),transition=upNext(),index=db.order.indexOf(at(n+1)),focus=n+Number(transition)
 
@@ -979,6 +1028,7 @@ function belt(){
  for(const v of visits)v.lap??=lapAt(v.i)
  $('lapLabels').innerHTML=laps.map(j=>'<span'+(j===lap?' aria-current="true"':'')+'>Lap '+j+'</span>').join('')
  $('track').style.setProperty('--laps',laps.length)
+ $('track').style.setProperty('--station-width',60*s+'px')
  if(view!=null)$('returnStation').textContent=title(current(livePage()))
  $('track').className=transition?'changing':''
  function segment(k,j,buffer=false){
@@ -986,12 +1036,14 @@ function belt(){
   const state=past?'past':active?'current':'later'
   const selected=!buffer&&view!=null&&view===j?' inspected':''
   const visible=active&&!transition
-  const label=visible?'<span id="runningTitle">'+title(k)+'</span>':past?'<span class="pastId">'+stationNumber(k)+'</span>':title(k)
-  return '<div class="seg '+state+selected+(j<0?" beforeStart":"")+'" style="width:'+75*s+'px"><b '+(visible?'id="liveBar" ':rest?'id="pastBar" ':past?'id="olderBar" ':'')+'aria-label="'+escapeText(title(k))+'">'+label+'</b><div class="rest '+(rest?'active':'')+'">15 s</div>'+strokes(visits,idOf(k),n,!buffer&&j===n,laps)+'</div>'
+  const label=title(k)
+  return '<div class="seg '+state+selected+'" style="width:'+75*s+'px"><b '+(visible?'id="liveBar" ':rest?'id="pastBar" ':past&&j===n-1?'id="olderBar" ':'')+'aria-label="'+escapeText(title(k))+'">'+label+'</b><div class="rest '+(rest?'active':'')+'">15 s</div>'+strokes(visits,idOf(k),n,!buffer&&j===n,laps)+'</div>'
  }
  let queue=''
  for(let j=-3;j<=5;j++)queue+=segment(j<0?key(db.order[mod(index+j)]):current(n+1+j),n+1+Math.max(0,j),j<0)
- $('belt').innerHTML=segment(current(n-1),n-1)+segment(current(n),n)+'<div class="futureClip" style="width:'+180*s+'px"><div id="future" style="margin-left:'+(-225*s)+'px">'+queue+'</div></div>'
+ // At the start, show the circuit predecessor without recording a visit.
+ const history=segment(current(n-1),n-1)
+ $('belt').innerHTML=history+segment(current(n),n)+'<div class="futureClip" style="width:'+timelineSeconds*s+'px"><div id="future" style="margin-left:'+(-225*s)+'px">'+queue+'</div></div>'
  if(drag?.route&&drag.n===n)$('future').style.transform='translateX('+drag.dx+'px)'
 
  $('ticks').style.background='repeating-linear-gradient(to right,#c2b9b1 0 1px,transparent 1px '+5*s+'px)'
@@ -1017,7 +1069,7 @@ $('belt').style.transform='translate3d('+(-(75+t)*s)+'px,0,0)'
 $('ticks').style.backgroundPositionX=(36-t)*s+'px'
 $('track').setAttribute('aria-valuenow',live()?db.order.indexOf(at(n+1))+1:Math.floor(e))
 const remaining=(tr?75:60)-t
-$('counter').textContent=duration(Math.ceil(remaining))
+$('counter').textContent=Math.ceil(remaining)
 $('pause').style.setProperty('--remaining',(run.ready?1:remaining/(tr?15:60))+'turn')
 
 $('counter').className=run.ready?'ready':'';if(run.ready){$('counter').textContent='Ready';$('wave').style.display='none';return}
