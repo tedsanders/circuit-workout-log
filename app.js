@@ -1,4 +1,5 @@
 'use strict'
+const workSeconds=60,transitionSeconds=20,cycleSeconds=workSeconds+transitionSeconds
 const $=id=>document.getElementById(id), phone=$('phone'),modal=$('modal')
 // Physical order is the order of these rows. IDs are permanent storage keys,
 // independent of position, display name and photo. Never reuse an ID. Move
@@ -6,21 +7,23 @@ const $=id=>document.getElementById(id), phone=$('phone'),modal=$('modal')
 // Columns: ID, display name, measurement, photo index in photos.js.
 const stations=[
  [0,'BOSU ball plank','breaks',0],
- [20,'Pec fly','pin',1],
- [2,'Hip abduction','pin',2],
- [19,'Hip adduction','pin',2],
+ [20,'Pec fly','lb',1],
+ [2,'Hip abduction','plate',2],
+ [19,'Hip adduction','plate',2],
  [3,'Crunch bench','reps',3],
  [4,'Chest press','pin',4],
  [5,'Stationary bike','bike',5],
  [6,'Mid row','pin',6],
  [7,'Ball twist','reps',7],
  [8,'Shoulder press','pin',8],
+ [21,'Leg press','pin',19],
+ [22,'Back extension','reps',20],
  [9,'Lat pulldown','pin',9],
  [10,'Reverse crunch','reps',10],
  [11,'Seated dip','pin',11],
  [12,'Fan bike','distance',12],
  [13,'Biceps curl','pin',13],
- [14,'Seated crunch','pin',14],
+ [14,'Seated crunch','lb',14],
  [15,'Leg extension','pin',15],
  [16,'Stationary bike','bike',16],
  [17,'Leg raise','reps',17],
@@ -49,7 +52,7 @@ const mod=(n,l=circuit().length)=>(n%l+l)%l, clamp=(v,a,b)=>Math.max(a,Math.min(
 const fresh=()=>({version:4,order:stationOrder.slice(),modes:{},prefs:{},sessions:[],active:null,unit:'mi'})
 let persistent=true,firstVisit=false
 const demoMode = typeof examples !== 'undefined'
-const storageKey = demoMode ? 'circuit.metro.demo.counts.v1' : 'circuit.metro.v1'
+const storageKey = demoMode ? 'circuit.metro.demo.counts.v3' : 'circuit.metro.v1'
 const initialData = () => demoMode ? examples : fresh()
 const storage={load(){try{const saved=localStorage.getItem(storageKey);firstVisit=!demoMode&&saved===null;return JSON.parse(saved)||initialData()}catch{persistent=false;return initialData()}},save(data){try{localStorage.setItem(storageKey,JSON.stringify(data))}catch{persistent=false;notice('Storage unavailable · export before closing')}}}
 function migrate(data){
@@ -70,7 +73,7 @@ function migrate(data){
  if(old.length!==21||!old.includes(1)||!old.includes(20))throw Error('Invalid station order')
  data.order=old.filter(id=>id!==1)
  if(active){
-  const n=Math.max(0,Math.floor((active.t+(active.started==null?0:(Date.now()-active.started)/1000))/75))
+  const n=Math.max(0,Math.floor((active.t+(active.started==null?0:(Date.now()-active.started)/1000))/cycleSeconds))
   const a=active.anchors.findLast(x=>x.n<=n)
   const index=(a.index+n-a.n)%old.length
   const remap=i=>data.order.indexOf(old[i]===1?old[(i+1)%old.length]:old[i])
@@ -107,7 +110,7 @@ function migratePair(data){
   }
  }
  if(active){
-  const n=Math.max(0,Math.floor((active.t+(active.started==null?0:(Date.now()-active.started)/1000))/75))
+  const n=Math.max(0,Math.floor((active.t+(active.started==null?0:(Date.now()-active.started)/1000))/cycleSeconds))
   const translate=id=>id===1&&wasFly?20:id
   const map=new Map()
   for(const a of active.anchors){
@@ -135,7 +138,7 @@ function migrateHip(data){
  }
  for(let r of [...data.sessions.flatMap(s=>s.sets),...Object.values(data.active?.sets||{})])if(r.key==='2:1')r.key='19:0'
  if(data.active){
-  let r=data.active,n=Math.floor((r.t+(r.started==null?0:(Date.now()-r.started)/1000))/75)
+  let r=data.active,n=Math.floor((r.t+(r.started==null?0:(Date.now()-r.started)/1000))/cycleSeconds)
   let anchor=r.anchors.findLast(a=>a.n<=n)
   const here=prev[(anchor.index+n-anchor.n)%19]
   let map=new Map(r.anchors.map(a=>[a.n,prev[a.index]]))
@@ -187,32 +190,63 @@ if(unrollPreview){
 const stored=migrate(storage.load())
 const needsCatalogSave=stored.defaultStart!=null||stored.order.join(',')!==stationOrder.join(',')||stored.sessions.some(s=>s.sets.some(r=>r.stationTitle==null))
 let db=reconcileStations(stored),run=db.active,screen='',view=null,drag=null,lastSlot=-1,lastPhase='',noticeTimer,wake,selected='4:0'
-const save=()=>storage.save(db)
+const save=()=>{storage.save(db);workoutSound.changed()}
 if(needsCatalogSave)save()
 const key=id=>id+':'+(db.modes[id]||0)
 const idOf=k=>Number(k.split(':')[0])
 const stationName=k=>choices[idOf(k)]?.[Number(k.split(':')[1])]||machines[idOf(k)]
 const stationNumber=k=>db.order.indexOf(idOf(k))+1
 const title=k=>!stationNumber(k)?stationName(k):stationNumber(k)+'. '+stationName(k)
-const defaultLoad=k=>types[idOf(k)]==='pin'?1:null
+const poundStacks={20:{min:10,max:295,step:15},14:{min:10,max:200,step:10}}
+const loaded=k=>['pin','plate','lb'].includes(types[idOf(k)])
+const poundStack=k=>poundStacks[idOf(k)]
+const defaultLoad=k=>loaded(k)?poundStack(k)?.min??1:null
+const loadName=k=>types[idOf(k)]==='plate'?'Plate':'Pin'
+const loadText=(k,v)=>poundStack(k)?v+' lb':loadName(k)+' '+v
+function validLoad(k,v){
+ const stack=poundStack(k)
+ return Number.isInteger(v)&&(stack?v>=stack.min&&v<=stack.max&&(v-stack.min)%stack.step===0:v>=1&&v<=999)
+}
+function loadError(k){
+ const stack=poundStack(k)
+ return stack?'Choose '+stack.min+' to '+stack.max+' lb in '+stack.step+' lb steps.':'Choose a '+loadName(k).toLowerCase()+' from 1 to 999.'
+}
 function pref(k){
  const p=db.prefs[k]??={target:15,load:null,step:1}
- p.load??=defaultLoad(k)
+ const stack=poundStack(k)
+ if(stack){
+  if(!validLoad(k,p.load))p.load=stack.min
+  if(!p.step||p.step%stack.step)p.step=stack.step
+ }else p.load??=defaultLoad(k)
  return p
 }
-const loaded=k=>types[idOf(k)]==='pin'
+
 const isRep=k=>!['distance','breaks','bike'].includes(types[idOf(k)])
-const labelLoad=(k,v)=>v==null?'Set '+(types[idOf(k)]=='pin'?'pin':'lb'):types[idOf(k)]=='pin'?'Pin '+v+(stackInfo(k,v).weight?' ('+stackInfo(k,v).weight+')':''):v+' lb'
+const labelLoad=(k,v)=>v==null?'Set weight':!loaded(k)?v+' lb':loadText(k,v)+(stackInfo(k,v).weight?' ('+stackInfo(k,v).weight+')':'')
 const duration=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
 const elapsed=()=>Math.max(0,run.t+(run.started==null?0:(Date.now()-run.started)/1000))
-const slot=()=>Math.floor(elapsed()/75)
+// The workout cursor freezes on pause. Only the gym band keeps rolling.
+const holding=()=>run?.heldAt!=null
+const gymTime=()=>holding()?run.t+Math.max(0,Date.now()-run.heldAt)/1000:elapsed()
+function alignHold(){
+ if(!holding())return
+ const cursor=livePage(),phase=gymTime()%cycleSeconds
+ // A station already shown during changeover owns the next work interval.
+ const preparing=cursor>slot()&&phase>=workSeconds
+ const target=(preparing?slot():cursor)*cycleSeconds+phase
+ run.rewound=(run.rewound||0)+run.t-target
+ run.t=target
+ run.heldAt=Date.now()
+ if(!preparing)delete run.preparedFor
+}
+const slot=()=>Math.floor(elapsed()/cycleSeconds)
 // Keep physical numbering and saved history independent of the workout sequence.
 function circuit(){
  return run?.route??(db.excluded?.length?db.order.filter(id=>!db.excluded.includes(id)):db.order)
 }
 function at(n){let a=run.anchors.findLast(x=>x.n<=n)||run.anchors[0];return circuit()[mod(a.index+n-a.n)]}
 function skipped(n){return !!run?.skips?.[n]}
-function upNext(){return elapsed()%75>=60}
+function upNext(){return elapsed()%cycleSeconds>=workSeconds}
 function live(){return run?.started!=null}
 function selectingNext(){return live()||upNext()}
 function routeNext(index,delta=0){
@@ -233,8 +267,11 @@ function routeNext(index,delta=0){
  run.bypasses=run.anchors.flatMap(x=>(x.missed||[]).map(id=>({n:x.n,key:key(id)})))
  save()
 }
+function stationOffset(n){
+ return n+run.anchors.reduce((s,a)=>s+(a.n<=n?a.bypassed||0:0),0)
+}
 function lapAt(n){
- return 1+Math.floor((n+run.anchors.reduce((s,a)=>s+(a.n<=n?a.bypassed||0:0),0))/circuit().length)
+ return 1+Math.floor(stationOffset(n)/circuit().length)
 }
 function current(n){return run.sets[n]?.key||key(at(n))}
 const records=k=>db.sessions.flatMap(s=>s.sets.filter(r=>r.key===k&&r.value!=null&&(idOf(k)!=12||r.unit==db.unit)).map(r=>({...r,date:s.date})))
@@ -247,25 +284,25 @@ function positionPanel(){
 function updateHomeButton(open){
  const button=$('homeToggle')
  if(!button)return
- button.innerHTML=icon(open?'close':'home')
- button.setAttribute('aria-label',open?'Back to workout':'Home')
- button.setAttribute('aria-expanded',String(open))
+ button.hidden=open&&modal.className==='homePage'
+ $('workNav').classList.toggle('panelOpen',open)
 }
 function show(h,body,kind='',back='showHome()'){
+ workoutSound.stopPreview()
  modal.className=kind
- const header=h?'<header><h2>'+h+'</h2>'+ib(back,back==='closeBox()'?'close':'left',back==='closeBox()'?'Back to workout':'Back')+'</header>':''
+ const navigation=back==='showHome()'?'':ib(back,back==='closeBox()'?'close':'left',back==='closeBox()'?'Back to workout':'Back')
+ const header=h?'<header><h2>'+h+'</h2>'+navigation+'</header>':''
  modal.innerHTML=header+body
  modal.setAttribute('aria-label',h||'Home')
  if(!modal.open)modal.show()
- positionPanel()
  modal.scrollTop=0
- $('track').inert=true
  $('work').inert=true
  updateHomeButton(true)
+ positionPanel()
 }
 function closeBox(){
- if(modal.open)modal.close()
- if($('track'))$('track').inert=false
+ workoutSound.stopPreview()
+ if(modal.open){modal.close();firstVisit=false}
  if($('work'))$('work').inert=false
  updateHomeButton(false)
 }
@@ -273,7 +310,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.open)closeBox
 function readyOnly(){return run.ready&&!Object.keys(run.sets).length&&!run.retained?.length}
 function home(){
  view=null;drag=null
- if(!run){wake?.release().catch(()=>{});wake=null}
+ if(!run){workoutSound.reset();wake?.release().catch(()=>{});wake=null}
  if(!run)startBox();else work()
  if(!persistent)notice('Temporary session — storage unavailable')
 }
@@ -281,17 +318,19 @@ function homeLink(symbol,label,action){
  return btn(action,icon(symbol,21)+'<span class="fill">'+label+'</span>','item')
 }
 icons.history='M3 10A9 9 0 1 1 4 17M3 4V10H9M12 7V12L16 14'
+icons.stations='M3 4H8V9H3Z M3 15H8V20H3Z M12 6.5H21 M12 17.5H21'
 function showHome(){
  if(view!=null){view=null;draw()}
  const standalone=navigator.standalone||window.matchMedia('(display-mode: standalone)').matches
  const primary=readyOnly()?btn('chooseStart()',icon('grid',21)+'<span>Pick starting station</span>','homeWorkout'):
   btn('closeBox()','<img src="'+stationPhotos[at(livePage())]+'" alt=""><span class="fill">Back to workout<small>'+escapeText(title(current(livePage())))+'</small></span>','homeWorkout')
- const links=homeLink('settings','Manage stations','manageStations()')+
-  homeLink('chart','Progress','progress()')+homeLink('history','History','workoutHistory()')
+ const links=homeLink('stations','Manage stations','manageStations()')+
+  homeLink('chart','Progress','progress()')+homeLink('history','History','workoutHistory()')+
+  homeLink('settings','Settings','workoutSound.panel()')
  const tools=(standalone?'':homeLink('add','Add to Home Screen','installHelp()'))+
   homeLink('down','Export data','downloadData()')+
   homeLink('up','Import data','importData()')
- show('', '<h1><img src="icon-180.png" alt="">Circuit</h1>'+primary+
+ show('',primary+
   '<nav>'+links+'</nav><nav class="homeTools">'+tools+'</nav>','homePage')
 }
 function importData(){
@@ -333,7 +372,7 @@ function editHistorySet(i,j){
  const r=db.sessions[i].sets[j],id=idOf(r.key),scroll=modal.scrollTop
  const name=types[id]==='breaks'?'Breaks':types[id]==='distance'?'Distance ('+r.unit+')':'Reps'
  const value=r.fivePlus?'5+':r.value
- const weight=loaded(r.key)?configRow(r.key,'load','Weight',r.load??1,1,999,''):''
+ const weight=loaded(r.key)?configRow(r.key,'load','Weight',r.load??defaultLoad(r.key),1,999,''):''
  const effort=['Easy','Good','Hard'].map(v=>btn('setHistoryEffort(this)',effortLabel(v,' '),'','data-rating="'+v+'" aria-pressed="'+(r.rating===v)+'"')).join('')
  show(escapeText(r.stationTitle??title(r.key)),weight+'<label>'+name+'<input id="pastResult" value="'+escapeText(value)+'" inputmode="'+(types[id]==='distance'?'decimal':'text')+'"></label>'+
   '<div class="pastEffort">'+effort+'</div><p id="err" class="danger" role="alert"></p>'+
@@ -351,9 +390,12 @@ function saveHistorySet(i,j,scroll){
   $('err').textContent='Check the result and try again.'
   return
  }
+ if(types[id]==='distance'&&r.unit==='mi'&&!Number.isInteger(value*10)){
+  $('err').textContent='Enter miles in tenths.';return
+ }
  if(loaded(r.key)){
   const pin=Number($('load').value)
-  if(!Number.isInteger(pin)||pin<1||pin>999){$('err').textContent='Choose a pin from 1 to 999.';return}
+  if(!validLoad(r.key,pin)){$('err').textContent=loadError(r.key);return}
   r.load=pin
  }
  r.value=value
@@ -361,6 +403,7 @@ function saveHistorySet(i,j,scroll){
  else delete r.fivePlus
  r.rating=modal.querySelector('[data-rating][aria-pressed="true"]')?.dataset.rating??null
  r.manual=true
+ r.autofilled=false
  save();draw();workoutHistory(i,scroll)
 }
 function startBox(){
@@ -384,7 +427,7 @@ function startIndex(){
 }
 function chooseStart(){
  if(!run.ready)return
- const selected=at(0),route=circuit()
+ const selected=at(slot()),route=circuit()
  const rows=db.order.map((id,index)=>{
   const j=route.indexOf(id)
   if(j<0)return btn('enableAndStart('+id+')',stationHeading(id),'jumpTile inactiveStart',loopPosition(index)+' aria-label="Enable and start at '+escapeText(title(key(id)))+'"')
@@ -462,7 +505,7 @@ function stationDetails(id){
  const scroll=modal.querySelector('.pick').scrollTop
  const k=key(id),p=pref(k)
  const reps=isRep(k)?configRow(k,'target','Goal',p.target,5,40,'reps'):''
- const weight=loaded(k)?configRow(k,'load','Weight',p.load,1,999,'')+configRow(k,'step','Weight increment',p.step,1,100,p.step===1?'pin':'pins'):''
+ const weight=loaded(k)?configRow(k,'load','Weight',p.load,1,999,'')+configRow(k,'step','Weight increment',p.step,1,100,stepUnit(k,p.step)):''
  const bike=types[id]==='distance'?'<div class="distanceGoal"><label>Distance goal<input id="distanceGoal" inputmode="decimal" value="'+bikeGoal(db.unit)+'"></label><div class="pair" id="units">'+['mi','km','m'].map(u=>btn('pickUnit(this)',u,u===db.unit?'on':'soft')).join('')+'</div></div>':''
  const back='manageStations('+scroll+')'
  show(title(k),'<div class="stationOptions">'+reps+weight+bike+'<p id="err" class="danger" role="alert"></p>'+btn('applySettings('+id+','+scroll+')','Save','primary')+'</div>','manageDetails',back)
@@ -477,11 +520,14 @@ function applySettings(id,scroll){
  const ready=readyOnly()
  const valid=(v,max)=>Number.isInteger(v)&&v>=1&&v<=max
  if(isRep(k)&&(!valid(t,40)||t<5)){ $('err').textContent='Choose 5 to 40 reps.';return }
- if(loaded(k)&&(!valid(l,999)||!valid(step,100))){$('err').textContent='Use pins 1 to 999 and increments of 1 to 100.';return}
+ if(loaded(k)&&!validLoad(k,l)){$('err').textContent=loadError(k);return}
+ if(loaded(k)&&(!valid(step,100)||step%(poundStack(k)?.step??1))){$('err').textContent=poundStack(k)?'Use multiples of '+poundStack(k).step+' lb up to 100 lb.':'Choose an increment from 1 to 100.';return}
  if(types[id]==='distance'){
   const distance=Number($('distanceGoal').value.replace(',','.'))
   if(!(distance>0&&distance<=99999)){$('err').textContent='Enter a positive distance up to 99999.';return}
-  db.unit=$('units').querySelector('.on').textContent
+  const unit=$('units').querySelector('.on').textContent
+  if(unit==='mi'&&!Number.isInteger(distance*10)){$('err').textContent='Enter miles in tenths.';return}
+  db.unit=unit
   ;(db.bikeTargets??={})[db.unit]=distance
  }
  if(isRep(k))p.target=t
@@ -493,23 +539,31 @@ function applySettings(id,scroll){
  if(loaded(k))p.step=step
  save();draw();manageStations(scroll)
 }
+function stepUnit(k,v){return poundStack(k)?'lb':loadName(k).toLowerCase()+(v===1?'':'s')}
 function configRow(k,id,name,value,min,max,unit){
- const pin=id==='load', info=stackInfo(k,value)
+ const stack=id==='target'?null:poundStack(k)
+ if(stack){
+  min=id==='load'?stack.min:stack.step
+  max=id==='load'?stack.max:Math.floor(max/stack.step)*stack.step
+  unit='lb'
+ }
+ const pin=id==='load'&&!stack, info=stackInfo(k,value)
  const input='<input id="'+id+'" type="text" inputmode="numeric" aria-label="'+name+'" maxlength="'+String(max).length+'" data-min="'+min+'" data-max="'+max+'" data-key="'+k+'" value="'+value+'" onfocus="this.select()" oninput="adjustConfig(this,0)">'
- const val=pin?'<span class="pinBadge"><span>Pin</span>'+input+'</span><small class="pinWeight">'+info.weight+'</small>':input+' '+unit
+ const val=pin?'<span class="pinBadge"><span>'+loadName(k)+'</span>'+input+'</span><small class="pinWeight">'+info.weight+'</small>':input+' '+unit
  const button=d=>btn('adjustConfig(document.getElementById(&quot;'+id+'&quot;),'+d+')',d<0?'−':'+','adjustButton','aria-label="'+(d<0?'Decrease ':'Increase ')+name+'"')
  return '<div class="configRow"><label class="'+(pin?'pinField':'')+'" data-band="'+info.band+'"><span class="metricName">'+name+'</span><span class="configValue">'+val+'</span></label>'+button(-1)+button(1)+'</div>'
 }
 function adjustConfig(field,delta){
  const {min,max,key}=field.dataset
  field.value=field.value.replace(/[^0-9]/g,'')
- if(delta)field.value=clamp((+field.value||+min)+delta,+min,+max)
+ const step=field.id==='target'?1:poundStack(key)?.step??1
+ if(delta)field.value=clamp(+min+(Math.round(((+field.value||+min)-min)/step)+delta)*step,+min,+max)
  if(field.id==='load')refreshPin(field,key,+field.value)
- if(field.id==='step')field.nextSibling.textContent=+field.value===1?' pin':' pins'
+ if(field.id==='step')field.nextSibling.textContent=' '+stepUnit(key,+field.value)
 }
 
 function jump(index,direction=0,offset=0){
-if(selectingNext()){
+if(selectingNext()&&!run.ready){
  routeNext(index,direction)
  view=null;closeBox()
  if(screen!=='work')work()
@@ -542,9 +596,46 @@ function viewPage(target,d=1,offset=0){
 function keepSet(n,k=current(n)){
  return run.sets[n]??={n,key:k,...(types[idOf(k)]==='distance'?{distanceTarget:bikeGoal(db.unit)}:{}),load:loadFor(k),target:pref(k).target,unit:db.unit,rating:null,value:null}
 }
-function rememberFinished(n){
- if(n<0||run.sets[n]||run.ready)return
- keepSet(n);save()
+// Only elapsed work creates a draft. Seeking never fills intervening slots.
+function beginAuto(t){
+ run.autoNext=Math.floor(t/cycleSeconds)+(t%cycleSeconds>=workSeconds?1:0)
+ delete run.draft
+}
+function repEffort(value,target){
+ return plotValue(value)<target?'Hard':'Good'
+}
+function resultAt(n){
+ const r=run.sets[n]
+ if(!r||run.draft!==n||r.cleared||!isRep(r.key))return r
+ const value=r.value??r.target
+ return {...r,value,rating:r.manual?r.rating:repEffort(value,r.target),
+  autofilled:r.value==null&&!r.manual}
+}
+function commitDraft(){
+ const n=run.draft
+ if(n==null)return
+ const r=resultAt(n)
+ if(r&&!skipped(n))run.sets[n]=r
+ delete run.draft
+}
+function syncResults(t){
+ if(!live()||run.ready)return
+ const n=Math.floor(t/cycleSeconds),transition=t%cycleSeconds>=workSeconds
+ run.autoNext??=Math.floor(run.t/cycleSeconds)
+ if(run.autoNext>n||run.autoNext===n&&(!transition||run.draft===n))return
+ // Catch up on completed stations after screen lock without duplicating results.
+ for(;run.autoNext<=n;run.autoNext++){
+  const i=run.autoNext
+  if(i===n&&!transition)break
+  if(!skipped(i)){
+   const r=keepSet(i)
+   r.visited=true
+   if(isRep(r.key)&&!r.cleared&&r.autofilled==null)run.draft=i
+  }
+  if(i===n){if(run.draft!==i)run.autoNext++;break}
+  commitDraft()
+ }
+ save()
 }
 function loadFor(k){if(!loaded(k))return null;return (Object.hasOwn(run.loads,k)?run.loads[k]:pref(k).load)??defaultLoad(k)}
 if(run)for(const r of Object.values(run.sets))r.load??=loadFor(r.key)
@@ -600,7 +691,7 @@ function lapGraph(k,lap,n=null){
  const values=rows.filter(a=>a.value!=null).map(a=>a.value)
  const lbs=!!stackLabels[id]?.lb&&values.every(v=>stackInfo(k,v).weight)
  const metric=loaded(k)?'Weight':types[id]==='breaks'?'Breaks':types[id]==='distance'?'Distance':'Reps'
- const convert=v=>lbs?stackInfo(k,v).weight:loaded(k)?'Pin '+v:types[id]==='distance'?(unit==='m'?v:v.toFixed(2))+' '+unit:v
+ const convert=v=>lbs?stackInfo(k,v).weight:loaded(k)?loadText(k,v):types[id]==='distance'?(unit==='m'?v:v.toFixed(unit==='mi'?1:2))+' '+unit:v
  const top=compact?19:32,bottom=compact?83:106
  const height=compact?100:160
  const width=compact?346:Math.max(244,rows.length*56),left=compact?(types[id]==='breaks'?66:types[id]==='distance'?62:loaded(k)?52:32):0
@@ -616,19 +707,21 @@ function lapGraph(k,lap,n=null){
   return types[id]==='breaks'?top+(bottom-top)*fraction:bottom-(bottom-top)*fraction
  }
  if(compact){
-  const quantum=types[id]==='distance'?bikeStep(unit):1
-  const floor=loaded(k)?1:0
-  const ceiling=lbs?stackLabels[id].lb.length:types[id]==='breaks'&&(!values.length||hi<=5)?5:Infinity
+  const stack=poundStack(k)
+  const quantum=types[id]==='distance'?bikeStep(unit):stack?.step??1
+  const offset=stack?.min??0
+  const floor=loaded(k)&&!stack?1:0
+  const ceiling=stack?(stack.max-offset)/quantum:lbs?stackLabels[id].lb.length:types[id]==='breaks'&&(!values.length||hi<=5)?5:Infinity
   const center=types[id]==='distance'?bikeGoal(unit):isRep(k)&&!loaded(k)?pref(k).target:floor+2
-  const first=values.length?Math.floor(bikeNumber(lo/quantum)):Math.round(center/quantum)
-  const last=values.length?Math.ceil(bikeNumber(hi/quantum)):first
+  const first=values.length?Math.floor(bikeNumber((lo-offset)/quantum)):Math.round(center/quantum)
+  const last=values.length?Math.ceil(bikeNumber((hi-offset)/quantum)):first
   const stride=types[id]==='breaks'&&ceiling===5?1:Math.max(1,Math.ceil((last-first)/3))
   const count=Math.min(ceiling-floor,Math.max(4,Math.ceil((last-first)/stride)+2))
   const span=Math.min(count*stride,ceiling-floor)
   const start=Math.max(floor,Math.min(ceiling-span,Math.floor((first+last-span)/2)))
-  low=bikeNumber(start*quantum)
-  high=bikeNumber((start+span)*quantum)
-  const ticks=Array.from({length:count+1},(_,i)=>bikeNumber((start+Math.round(i*span/count))*quantum))
+  low=bikeNumber(offset+start*quantum)
+  high=bikeNumber(offset+(start+span)*quantum)
+  const ticks=Array.from({length:count+1},(_,i)=>bikeNumber(offset+(start+Math.round(i*span/count))*quantum))
   for(const tick of ticks){
    const y=yFor(tick)
    const tickLabel=types[id]==='breaks'?(tick===5&&rows.some(a=>a.r?.fivePlus)?'5+':tick)+(tick===1?' break':' breaks'):convert(tick)
@@ -663,7 +756,9 @@ function lapGraph(k,lap,n=null){
  }
  if(empty){
   labels.push('Get going!')
-  parts.push('<text class="startPrompt" x="0" y="6" text-anchor="middle" transform="translate('+((left+width)/2)+' 51) rotate(-9)" paint-order="stroke" stroke="var(--station)" stroke-width="7" stroke-linejoin="round">Get going!</text>')
+  const tilt='translate('+((left+width)/2)+' 51) rotate(-9)'
+  parts.push('<rect x="-61" y="-14" width="122" height="28" transform="'+tilt+'" fill="var(--station)"/>',
+   '<text class="startPrompt" y="6" text-anchor="middle" transform="'+tilt+'">Get going!</text>')
  }
  const svg='<svg role="img" preserveAspectRatio="xMidYMax meet" aria-label="'+escapeText('Lap '+lap+', '+metric+'. '+labels.join('. '))+'" viewBox="0 0 '+width+' '+height+'" style="min-width:'+(compact?'0':width)+'px">'+links.join('')+parts.join('')+'</svg>'
  if(compact)return '<div class="lapGraph"><span class="historyLabel">History</span>'+svg+'</div>'
@@ -677,46 +772,125 @@ function refreshGraph(field,n){
 function work(){
 drag=null;closeBox();screen='work'
 phone.innerHTML=`<div class="timerBar"><header class="row" id="workNav">
- <button class="ico" id="homeToggle" aria-label="Home" aria-expanded="false" aria-controls="modal" onclick="modal.open?closeBox():showHome()">${icon('home')}</button>
+ <button class="ico" id="homeToggle" aria-label="Home" aria-controls="modal" onclick="showHome()">${icon('home')}</button>
  <div class="clockReadout"><b id="counter"></b></div>
  <div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg> ${btn('finishBox()','Finish','finishWorkout','aria-label="Finish workout"')}<button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button>
 
 </header>
-<div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div><div id="lapLabels"></div></div>
+${workoutSound.button()}<div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div></div>
+<div id="lapJump" role="slider" aria-label="Jump to station" tabindex="0" aria-valuemin="1"><div id="lapLabels"></div><div id="jumpPreview" hidden></div></div>
 </div><main id="work"></main>`
-draw();bindSwipe($('work'));stayAwake()
+draw();bindSwipe($('work'));bindTracker();stayAwake()
 let tr=$('track')
 tr.onpointerdown=e=>{
- if(modal.open||drag||e.button>0)return
+ if(drag||e.button>0)return
  tr.setPointerCapture(e.pointerId)
  if(live()){beginRoute(e);return}
+ alignHold()
  drag={x:e.clientX,t:elapsed(),id:e.pointerId,offset:run.rewound||0}
 }
 tr.onpointermove=e=>{
  if(!drag||e.pointerId!==drag.id)return
  if(drag.route){moveRoute(e);return}
- run.ready=false
- run.t=clamp(drag.t+(drag.x-e.clientX)/scale(),0,86399)
+ scrubTo(clamp(drag.t+(drag.x-e.clientX)/scale(),0,86399))
  run.rewound=drag.offset+drag.t-run.t
 }
 tr.onpointerup=e=>finishDrag(e,false)
 tr.onpointercancel=e=>finishDrag(e,true)
 tr.onlostpointercapture=e=>finishDrag(e,false)
 tr.onkeydown=e=>{
- if(modal.open||drag||!['ArrowRight','ArrowLeft'].includes(e.key))return
+ if(drag||!['ArrowRight','ArrowLeft'].includes(e.key))return
  e.preventDefault()
  let d=e.key==='ArrowRight'?1:-1
  if(live()){commitRoute(d,0);return}
+ alignHold()
  const time=elapsed(),target=clamp(time+d,0,86399)
- run.rewound=(run.rewound||0)+time-target;run.ready=false;run.t=target;draw()
+ run.rewound=(run.rewound||0)+time-target;scrubTo(target);save();draw()
 }
+}
+function trackerOrder(){return [...new Set([...db.order,...circuit()])]}
+function jumpFromTracker(id){
+ const index=circuit().indexOf(id)
+ if(index<0){notice(title(key(id))+' is disabled');return}
+ if(modal.open&&modal.className==='finishPage')return
+ if(run.ready){jump(index);return}
+ const n=slot()
+ view=null
+ closeBox()
+ if(id===at(n)){delete run.preparedFor;draw();return}
+ // Route the selected machine into the next slot without inventing any sets.
+ syncResults(elapsed())
+ routeNext(index)
+ if(upNext()){
+  // Keep the completed result editable until the next work bell.
+  run.preparedFor=n+1
+  save();draw('both')
+ }else skipStation(n)
+}
+function bindTracker(){
+ const zone=$('lapJump'),strip=$('lapLabels'),label=$('jumpPreview')
+ function preview(col){
+  const id=trackerOrder()[col]
+  strip.querySelectorAll('.aim').forEach(el=>el.classList.remove('aim'))
+  for(const row of strip.children)row.children[col]?.classList.add('aim')
+  label.textContent=title(key(id))+(circuit().includes(id)?'':' · Disabled')
+  label.hidden=false
+  zone.setAttribute('aria-valuenow',col+1)
+  zone.setAttribute('aria-valuetext',label.textContent)
+  return id
+ }
+ function point(e){
+  const rect=strip.getBoundingClientRect(),size=trackerOrder().length
+  const gap=parseFloat(getComputedStyle(strip.firstElementChild).columnGap)||0
+  const col=clamp(Math.floor((e.clientX-rect.left+gap/2)*size/(rect.width+gap)),0,size-1)
+  drag.station=preview(col)
+ }
+ zone.onpointerdown=e=>{
+  if(drag||e.button!==0||modal.open&&modal.className==='finishPage')return
+  e.preventDefault()
+  zone.setPointerCapture(e.pointerId)
+  drag={tracker:true,id:e.pointerId}
+  point(e)
+ }
+ zone.onpointermove=e=>{if(drag?.tracker&&drag.id===e.pointerId)point(e)}
+ function release(e,cancel){
+  if(!drag?.tracker||drag.id!==e.pointerId)return
+  const rect=zone.getBoundingClientRect()
+  if(!cancel)point(e)
+  const id=drag.station
+  drag=null
+  label.hidden=true
+  renderLap(slot())
+  if(!cancel&&e.clientY>=rect.top-48&&e.clientY<=rect.bottom+48)jumpFromTracker(id)
+ }
+ zone.onpointerup=e=>release(e,false)
+ zone.onpointercancel=zone.onlostpointercapture=e=>release(e,true)
+ zone.onkeydown=e=>{
+  if(drag||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+  e.preventDefault()
+  const route=circuit(),i=route.indexOf(at(livePage()))
+  jumpFromTracker(route[e.key==='Home'?0:e.key==='End'?route.length-1:mod(i+(e.key==='ArrowRight'?1:-1))])
+ }
+}
+function scrubTo(target){
+ // Keep the starting picker and setup controls usable while syncing the clock.
+ if(!modal.open)run.ready=false
+ run.t=target
+ if(modal.open&&modal.className==='jumpPanel'){
+  const selected=db.order.indexOf(at(slot()))
+  modal.querySelectorAll('.jumpTile').forEach((tile,i)=>{
+   tile.classList.toggle('chosen',i===selected)
+   if(i===selected)tile.setAttribute('aria-current','true')
+   else tile.removeAttribute('aria-current')
+  })
+ }
 }
 function beginRoute(e){
  drag={route:true,n:slot(),x:e.clientX,dx:0,id:e.pointerId,start:e.timeStamp}
 }
 function moveRoute(e){
  if(!drag?.route||drag.id!==e.pointerId)return
- drag.dx=clamp(e.clientX-drag.x,-3*75*scale(),3*75*scale())
+ drag.dx=clamp(e.clientX-drag.x,-3*cycleSeconds*scale(),3*cycleSeconds*scale())
  let strip=$('future')
  if(strip)strip.style.transform='translateX('+drag.dx+'px)'
 }
@@ -725,7 +899,7 @@ function finishDrag(e,cancel){
  let g=drag;drag=null
  if(!g.route){save();draw();return}
  if(g.n!==slot()||!live()){belt();return}
- let step=75*scale(),amount=Math.abs(g.dx)
+ let step=cycleSeconds*scale(),amount=Math.abs(g.dx)
  let d=cancel||amount<Math.min(34,step*.28)?0:-Math.sign(g.dx)*Math.max(1,Math.round(amount/step))
  commitRoute(d,g.dx)
 }
@@ -763,7 +937,7 @@ function commitRoute(d,dx){
  if(!strip)return
  strip.style.transform=''
  if(strip.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  strip.animate([{transform:'translateX('+(dx+d*75*scale())+'px)'},{transform:'translateX(0)'}],{duration:240,easing:'cubic-bezier(.2,.68,.25,1)'})
+  strip.animate([{transform:'translateX('+(dx+d*cycleSeconds*scale())+'px)'},{transform:'translateX(0)'}],{duration:240,easing:'cubic-bezier(.2,.68,.25,1)'})
 }
 function repControl(n,v){
  const act='stepTarget('+n+','
@@ -796,11 +970,20 @@ function typeTarget(field,n){
  tmp.innerHTML=panels()
  field.closest('.stationPage').querySelector('.entry').innerHTML=tmp.querySelector('.entry').innerHTML
 }
-// Photo 6266 labels positions in pounds, counted from the top.
-// The HOIST placard in 6274 has fewer rows than the actual stack.
+// Indexed by permanent station ID. Pounds per setting, top to bottom.
+// HOIST values are the manufacturer's approximate resistance, not plate mass.
+const hoist=lb=>({bands:['red','white','blue'],lb})
 const stackLabels={
- 20:{lb:[10,25,40,55,70,85,100,115,130,145,160,175,190,205,220,235,250,265,280,295]},
- ...Object.fromEntries([4,6,8,9,11,13,15,18].map(id=>[id,{bands:['red','white','blue']}]))
+ 4:hoist([50,65,75,100,115,135,145,160,175,190,205,220,235,250,265,280,295,310]),
+ 6:hoist([68,77,85,102,117,130,143,155,164,173,183,194,204,215,226,237,248,259]),
+ 8:hoist([45,49,55,62,69,76,83,90,97,104,111,118,125,132,139,146,153,160]),
+ 21:{lb:Array.from({length:20},(_,i)=>20+10*i)},
+ // IMG_6301/6302 show 13 settings, but both installed stacks extend beyond 13.
+ 9:hoist(),
+ 11:hoist(),
+ 13:hoist([35,40,45,54,62,70,77,85,88,93,97,101,106,110,114,118,122,126]),
+ 15:hoist([36,44,52,66,78,91,102,115,126,138,149,161,173,184,195,206,217,228]),
+ 18:hoist([33,47,60,79,97,115,133,152,167,183,199,214,230,246,262,278,294,310])
 }
 function stackInfo(k,pin){
  const stack=stackLabels[idOf(k)],lb=stack?.lb?.[pin-1]
@@ -818,7 +1001,7 @@ let n=slot(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:run.sets[
 let target=isRep(k)?repControl(i,r?.target??p.target):type==='breaks'?'<div class="staticGoal"><span class="metricName">Goal</span>60 seconds</div>':''
 if(type==='distance')target=bikeField(i,true,r?.unit??db.unit,r?.distanceTarget??bikeGoal(db.unit))
 const infoPin=stackInfo(k,l)
-let pin=type==='pin'?'<label class="pinField" data-band="'+infoPin.band+'"><span class="pinBadge"><input type="text" aria-label="Pin number" inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" value="'+(l??1)+'" onfocus="this.select()" onclick="this.select()" oninput="typePin(this,'+i+')" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onblur="this.value=this.dataset.valid??this.defaultValue"><span>Pin</span></span><span class="metricName">Weight</span><small class="pinWeight">'+infoPin.weight+'</small></label>':''
+let pin=loaded(k)?'<label class="pinField" data-band="'+infoPin.band+'"><span class="pinBadge"><input type="text" data-unit="'+type+'" aria-label="'+(type==='lb'?'Weight in pounds':loadName(k)+' number')+'" inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" value="'+(l??defaultLoad(k))+'" onfocus="this.select()" onclick="this.select()" oninput="typePin(this,'+i+')" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()" onblur="this.value=this.dataset.valid??this.defaultValue">'+(type==='lb'?'lb':'<span>'+loadName(k)+'</span>')+'</span><span class="metricName">Weight</span><small class="pinWeight">'+infoPin.weight+'</small></label>':''
 let controls=loaded(k)?`<div class="step">${btn('changeLoad(-1,'+i+')','−','','aria-label="Lower load"')} ${pin} ${btn('changeLoad(1,'+i+')','+','','aria-label="Raise load"')}</div>`:''
 
 const skip=browsing!=null?'':run.ready
@@ -850,10 +1033,10 @@ function displayedSlot(){return view??livePage()}
 function scheduleAdvance(n){
  clearTimeout(advanceTimer)
  const session=run,r=run.sets[n]
- if(!upNext()||run.ready||view!=null||livePage()!==n||r?.value==null||!r.rating)return
+ if(!live()||(run.draft===n&&!r?.manual)||holding()||!upNext()||run.ready||view!=null||livePage()!==n||r?.value==null||!r.rating)return
  const delay=r.rating==='Good'?500:1800
  advanceTimer=setTimeout(()=>{
-  if(run!==session||screen!=='work'||view!=null||slot()!==n||!upNext()||drag||modal.open)return
+  if(holding()||run!==session||screen!=='work'||view!=null||slot()!==n||!upNext()||drag||modal.open)return
   if(run.sets[n]!==r||r.value==null||!r.rating)return
   run.preparedFor=n+1
   save()
@@ -863,25 +1046,28 @@ function scheduleAdvance(n){
 function skipStation(i){
  if(view!=null||drag||livePage()!==i)return
  if(run.ready)return
- const now=elapsed(),n=Math.floor(now/75),transition=now%75>=60
+ const now=elapsed(),n=Math.floor(now/cycleSeconds),transition=now%cycleSeconds>=workSeconds
+ syncResults(now)
+ if(i>n)commitDraft()
+ else if(run.draft===i)delete run.draft
+ if(run.sets[i]?.value==null&&run.sets[i])delete run.sets[i].visited
  // During results entry, the next station already owns the upcoming interval.
  if(!transition||i>n){
   // Seek by one full cycle without changing the shared clock or rewriting the route.
-  run.t=now+75
-  run.inkCursor=run.t
-  run.rewound=(run.rewound||0)-75
-  if(live())run.started=Date.now()
+  run.t=now+cycleSeconds
+  run.rewound=(run.rewound||0)-cycleSeconds
+  if(live()){run.started=Date.now();workoutSound.transport(run.t)}
   run.ready=false
  }
+ run.autoNext=n+1
  if(transition)run.preparedFor=i+1
  save()
  draw('both')
 }
 
-
 function panels(preview=null,browsing=view){
-const n=slot(),i=browsing??livePage(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:run.sets[i],type=types[id]
-const preparing=browsing==null&&i>n
+const n=slot(),i=browsing??livePage(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:resultAt(i),type=types[id]
+const preparing=!holding()&&browsing==null&&i>n
 const head=machinePanel(i,preparing,preview,browsing)
 let body='',value=r?.value
 if(isRep(k)||type==='breaks'){
@@ -905,12 +1091,11 @@ if(type!=='bike'){
  body+='<div class="row label"><span>How hard?</span></div><div class="grid ratings">'+controls+'</div>'
 }
 
-
 if(browsing!=null&&i>n)body=''
 if(type==='bike')body=bikeSmile(id)
 const info=type!=='bike'?lapGraph(k,lapAt(i),i):''
 const tail='<section class="activeEntry">'
-return '<div class="stationPage'+(browsing==null?'':i<=n?' historyPage':' previewPage')+'">'+head+tail+info+'<div class="entry">'+body+'</div></section></div>'
+return '<div class="stationPage'+(holding()?' held':'')+(browsing==null?'':i<=n?' historyPage':' previewPage')+'">'+head+tail+info+'<div class="entry">'+body+'</div></section></div>'
 }
 function motionFor(oldN,oldSwitch,n,switching){
  if(view!=null||drag||oldN<0)return ''
@@ -919,9 +1104,10 @@ function motionFor(oldN,oldSwitch,n,switching){
 }
 function draw(part='',direction=1,offset=0){
 if(screen!=='work')return
-let n=slot(),t=elapsed()%75
-if(run.preparedFor!=null&&(t<60||run.preparedFor!==n+1))delete run.preparedFor
-if(view!=null&&(lastSlot!==n||lastPhase!==(t>=60)&&run.preparedFor!==n+1)){
+syncResults(elapsed())
+let n=slot(),t=elapsed()%cycleSeconds
+if(run.preparedFor!=null&&(t<workSeconds||run.preparedFor!==n+1))delete run.preparedFor
+if(view!=null&&(lastSlot!==n||lastPhase!==(t>=workSeconds)&&run.preparedFor!==n+1)){
  direction=view<=lastSlot?1:-1;view=null;part='both';offset=0
  if(modal.open&&modal.dataset?.past)closeBox()
 }
@@ -933,7 +1119,7 @@ if(view!=null&&(lastSlot!==n||lastPhase!==(t>=60)&&run.preparedFor!==n+1)){
    modal.querySelector('.homeWorkout img').src=stationPhotos[at(livePage())]
   }
  }
- lastSlot=n;lastPhase=t>=60
+ lastSlot=n;lastPhase=t>=workSeconds
 
 const root=$('work'),sel='.stationPage',old=part&&root.firstElementChild
 $('workNav').querySelector('.finishWorkout').hidden=readyOnly()||live()||view!=null
@@ -1050,7 +1236,7 @@ function typePin(field,n){
  const k=current(n)
  field.value=field.value.replace(/[^0-9]/g,'').slice(0,3)
  const v=Number(field.value)
- if(!v||types[idOf(k)]!=='pin')return
+ if(!loaded(k)||!validLoad(k,v))return
  field.dataset.valid=String(v)
  writeLoad(n,k,v)
  refreshPin(field,k,v)
@@ -1060,20 +1246,23 @@ function typePin(field,n){
 function changeLoad(d,n=displayedSlot()){
 if(!loaded(current(n)))return
 let k=current(n),r=run.sets[n],v=r?r.load:loadFor(k)
-if(v==null)v=1
-v=clamp(v+d*pref(k).step,1,999)
+if(v==null)v=defaultLoad(k)
+v=adjustedPin(k,v,d)
 writeLoad(n,k,v);draw()
 }
 function record(value,n=displayedSlot(),render=true){
 if(run.skips)delete run.skips[n];let k=current(n),p=pref(k),r=run.sets[n],target=r?.target??p.target
-run.sets[n]={n,key:k,lap:lapAt(n),value,...(types[idOf(k)]==='distance'?{distanceTarget:r?.distanceTarget??bikeGoal(db.unit)}:{}),...(types[idOf(k)]==='breaks'&&value===5?{fivePlus:true}:{}),load:r?r.load:loadFor(k),target,unit:r?.unit??db.unit,manual:!!r?.manual,rating:r?.manual?r.rating:loaded(k)&&(repRange(value)?value[0]==="<"&&+value.slice(1)<=10:value<10)?'Hard':null}
+run.sets[n]={n,key:k,lap:lapAt(n),value,...(types[idOf(k)]==='distance'?{distanceTarget:r?.distanceTarget??bikeGoal(db.unit)}:{}),...(types[idOf(k)]==='breaks'&&value===5?{fivePlus:true}:{}),load:r?r.load:loadFor(k),target,unit:r?.unit??db.unit,manual:!!r?.manual,rating:r?.manual?r.rating:isRep(k)?repEffort(value,target):null}
 save();if(render)draw()
 }
 function rateIt(v){
  const n=displayedSlot(),k=current(n)
  if(types[idOf(k)]==='bike')return
  let r=keepSet(n,k)
- r.rating=r.rating===v?null:v;r.manual=true; if(types[idOf(k)]==='distance'&&r.rating&&r.value==null)r.value=r.distanceTarget??bikeGoal(r.unit)
+ const shown=resultAt(n)
+ r.rating=shown.rating===v?null:v;r.manual=true
+ if(r.autofilled)r.autofilled=false
+ if(types[idOf(k)]==='distance'&&r.rating&&r.value==null)r.value=r.distanceTarget??bikeGoal(r.unit)
  save();draw()
  const target=$('work').querySelector('.effortTarget')
  if(target?.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -1083,20 +1272,24 @@ function clearCount(){
  const r=run.sets[displayedSlot()]
  if(!r)return
  r.value=null
+ r.visited=true
+ r.cleared=true
+ delete r.autofilled
  delete r.fivePlus
  if(!r.manual)r.rating=null
  save()
  draw()
 }
-function bikeStep(unit){return unit==='m'?10:.01}
+function bikeStep(unit){return unit==='m'?10:unit==='mi' ? .1 : .01}
 function bikeGoal(unit){
  const saved=db.bikeTargets?.[unit]
- if(saved>0)return saved
+ if(saved>0)return unit==='mi'?Math.max(.1,Math.round(saved*10)/10):saved
+ if(unit==='mi')return .3
  const last=db.sessions.flatMap(x=>x.sets).findLast(x=>types[idOf(x.key)]==='distance'&&x.unit===unit&&x.value>0)
- return last?.value??({mi:.25,km:.4,m:400})[unit]
+ return last?.value??({km:.4,m:400})[unit]
 }
 function bikeNumber(v){return Number(v.toFixed(4))}
-function bikeAdjust(v,d,unit){return bikeNumber(clamp(v+d*bikeStep(unit),.0001,99999))}
+function bikeAdjust(v,d,unit){return bikeNumber(clamp(v+d*bikeStep(unit),unit==='mi' ? .1 : .0001,99999))}
 function bikeField(n,goal,unit,v){
  const label=goal?'Target distance':'Distance ridden'
  const act='bikePress('+n+','+goal+','
@@ -1114,6 +1307,7 @@ function bikeInput(field,n,goal){
  const raw=field.value.trim().replace(',','.')
  if(!goal&&raw===''){field.dataset.valid=String(run.sets[n]?.distanceTarget??bikeGoal(run.sets[n]?.unit??db.unit));if(run.sets[n])bikeWrite(n,false,null);refreshGraph(field,n);return}
  if(!/^(?:[0-9]+(?:[.][0-9]{0,4})?|[.][0-9]{1,4})$/.test(raw)||+raw>99999||(goal&&+raw===0))return
+ if((run.sets[n]?.unit??db.unit)==='mi'&&!Number.isInteger(+raw*10))return
  field.dataset.valid=String(+raw)
  bikeWrite(n,goal,+raw)
  refreshGraph(field,n)
@@ -1126,6 +1320,8 @@ function bikePress(n,goal,d){
  draw()
 }
 function adjustedPin(k,pin,d){
+ const stack=poundStack(k)
+ if(stack)return clamp(pin+d*pref(k).step,stack.min,stack.max)
  const max=stackLabels[idOf(k)]?.lb?.length
  return clamp(pin+d*pref(k).step,1,max&&pin<=max?max:999)
 }
@@ -1136,7 +1332,7 @@ function effortLabel(v,separator="<br>"){
 function nextTarget(r){
  const k=r.key,d=effortDelta(r.rating)
  if(loaded(k)&&r.load!=null&&!run?.manualLoads?.[k]){
-  return {from:r.load,to:adjustedPin(k,r.load,d),unit:'pin'}
+  return {from:r.load,to:adjustedPin(k,r.load,d),unit:'load'}
  }
  if(types[idOf(k)]==='distance'){
   const from=r.distanceTarget??bikeGoal(r.unit)
@@ -1148,7 +1344,7 @@ function nextTarget(r){
  }
 }
 function effortButtons(k,n){
- const r=run.sets[n]??{key:k,load:loadFor(k),target:pref(k).target,unit:db.unit}
+ const r=resultAt(n)??{key:k,load:loadFor(k),target:pref(k).target,unit:db.unit}
  const earlier=loggedSets().some(a=>a.key===k&&a.n<n)
  return ['Easy','Good','Hard'].map(v=>{
   const selected=r.rating===v
@@ -1156,7 +1352,7 @@ function effortButtons(k,n){
   let label=effortLabel(v),attrs='aria-pressed="'+selected+'"'
   if(target){
    const direction=Math.sign(target.to-target.from)
-   const value=escapeText(target.unit==='pin'?'Pin '+target.to:target.to+' '+target.unit)
+   const value=escapeText(target.unit==='load'?loadText(k,target.to):target.to+' '+target.unit)
    label='<span class="effortTarget"><svg class="effortArrow" aria-hidden="true" viewBox="0 0 24 24"><path transform="rotate('+(-45*direction)+' 12 12)" d="M3 12H21M14 5L21 12L14 19"/></svg>'+value+'</span>'
    attrs+=' aria-label="Too '+v.toLowerCase()+', next workout '+value+'"'
   }
@@ -1171,10 +1367,11 @@ function refreshEffort(field,n){
 
 function toggleClock(){
  if(drag)return
- rememberPaint()
+ workoutSound.stopPreview()
  if(run.ready||run.awaitingPlay){
   if(modal.open&&modal.className==='homePage')closeBox()
   firstVisit=false
+  if(modal.open)updateHomeButton(true)
   db.lastStart=at(slot())
   if(modal.open&&modal.className==='managePanel')manageStations(modal.querySelector('.pick').scrollTop)
   delete run.awaitingPlay
@@ -1182,119 +1379,178 @@ function toggleClock(){
   run.date=Date.now()
   stayAwake()
  }
- run.t=elapsed()
- run.inkCursor=run.t
- run.started=run.started==null?Date.now():null
+ if(live()){
+  run.t=elapsed()
+  syncResults(run.t)
+  commitDraft()
+  run.started=null
+  run.heldAt=Date.now()
+ }else{
+  if(modal.open&&modal.className==='finishPage')closeBox()
+  const interrupted=holding()&&run.t%cycleSeconds<workSeconds?slot():null
+  alignHold()
+  beginAuto(run.t)
+  if(interrupted===slot())run.autoNext=slot()+1
+  delete run.heldAt
+  run.started=Date.now()
+ }
+ workoutSound.transport(run.t)
  save();draw()
 }
-function setTime(t,resume=false){run.inkCursor=t;run.ready=false;run.t=Math.max(0,t);if(resume||run.started!=null)run.started=Date.now();view=null;save();closeBox();draw()}
+function setTime(t,resume=false){if(holding())run.heldAt=Date.now();if(resume)delete run.heldAt;run.ready=false;run.t=Math.max(0,t);beginAuto(run.t);if(resume||run.started!=null)run.started=Date.now();workoutSound.transport(run.t);view=null;save();closeBox();draw()}
 const timelineSeconds=180
 function scale(){return $('track').clientWidth/timelineSeconds}
-// Keep one visit per timer interval, keyed by station even after a route change.
-function rememberPaint(){
- if(!live())return
- const now=elapsed(),end=Math.floor(now/75),ink=run.ink??={}
- // Resume from the last sampled running interval, never from a manual seek.
- const start=Math.max(0,end-1152,Math.floor(Math.max(run.t,run.inkCursor??0)/75))
- for(let i=start;i<=end;i++){
-  if(skipped(i))continue
-  const id=at(i),key=i+'-'+id
-  ink[key]={id,i}
+// A column belongs to one machine. Only a repeat visit needs another row.
+function renderLap(n){
+ // Keep disabled machines in their numbered columns, even on a shortened route.
+ const order=trackerOrder()
+ const size=order.length
+ const columns=new Map(order.map((id,index)=>[id,index]))
+ const rows=[],counts=Array(size).fill(0)
+ function mark(id,tone){
+  const col=columns.get(id)
+  if(col==null)return
+  const row=counts[col]++
+  rows[row]??=Array(size).fill('')
+  rows[row][col]=tone
  }
- run.inkCursor=now
-}
-function visitLines(){
- rememberPaint()
- const visits=new Map(Object.entries(run.ink||{}))
- // Include explicit results, including those from sessions started before the update.
- for(const r of [...run.retained||[],...Object.values(run.sets)]){
-  if(skipped(r.n))continue
-  const id=idOf(r.key)
-  const tag=r.n+'-'+id
-  if(visits.has(tag)||((r.value!=null||r.rating)&&r.n*75<=elapsed()))visits.set(tag,{id,i:r.n,rating:r.rating,lap:r.lap})
+ const visits=[...(run.retained||[]),...Object.values(run.sets)]
+ for(const r of visits.sort((a,b)=>a.n-b.n)){
+  if(r.n>=n||skipped(r.n)||(!r.visited&&r.value==null))continue
+  mark(idOf(r.key),['Easy','Good','Hard'].includes(r.rating)?r.rating:'done')
  }
- return [...visits.values()].sort((a,b)=>a.i-b.i)
-}
-function strokes(visits,id,n,locked,laps){
- const lines=visits.filter(v=>v.id===id)
- const active=locked&&!skipped(n)&&(live()||lines.some(v=>v.i===n))
- if(active&&!lines.some(v=>v.i===n))lines.push({i:n,lap:lapAt(n),rating:run.sets[n]?.rating})
- const marks=laps.map(lap=>{
-  const bars=lines.filter(v=>v.lap===lap).map(v=>{
-   const tone=['Easy','Good','Hard'].includes(v.rating)?v.rating:'Unrated'
-   return '<i class="'+tone+'"'+(active&&v.i===n?' id="wetInk"':'')+'></i>'
-  }).join('')
-  return '<span>'+bars+'</span>'
- }).join('')
- return '<div class="strokes" aria-hidden="true" data-station="'+id+'">'+marks+'</div>'
+ const id=at(n)
+ mark(id,live()?'now':'held')
+ const [height,gap]=rows.length<=3?[5,3]:rows.length<=6?[4,2]:rows.length<=10?[3,1]:[2,1]
+ const capacity=Math.floor((40+gap)/(height+gap))
+ // A skipped machine can have fewer visits. Keep its current mark in view.
+ const first=Math.max(0,Math.min(rows.length-capacity,counts[columns.get(id)]-1))
+ const visible=rows.slice(first,first+capacity)
+ const strip=$('lapLabels'),resize=strip.childElementCount!==visible.length
+ strip.style.setProperty('--mark-height',height+'px')
+ strip.style.setProperty('--row-gap',gap+'px')
+ strip.setAttribute('aria-label',stationName(current(n))+', visit '+counts[columns.get(id)])
+ strip.innerHTML=visible.map(row=>'<div>'+row.map(tone=>'<i class="'+tone+'"></i>').join('')+'</div>').join('')
+ const zone=$('lapJump')
+ zone.setAttribute('aria-valuemax',size)
+ if(drag?.tracker){
+  for(const row of strip.children)row.children[columns.get(drag.station)]?.classList.add('aim')
+ }else{
+  zone.setAttribute('aria-valuenow',columns.get(id)+1)
+  zone.setAttribute('aria-valuetext',title(current(n)))
+ }
+ if(resize&&modal.open)positionPanel()
 }
 
+let bandSlot=-1,bandRest=false
 function belt(){
- const n=slot(),s=scale(),transition=upNext(),index=circuit().indexOf(at(n+1)),focus=n+Number(transition)
+ const time=gymTime()
+ const n=bandSlot=Math.floor(time/cycleSeconds),s=scale(),transition=bandRest=time%cycleSeconds>=workSeconds,index=circuit().indexOf(at(n+1)),focus=n+Number(transition)
 
-
- const lap=lapAt(n)
- const laps=Array.from({length:Math.min(lap,6)},(_,i)=>Math.max(1,lap-5)+i)
- const visits=visitLines()
- for(const v of visits)v.lap??=lapAt(v.i)
- $('lapLabels').innerHTML=laps.map(j=>'<span'+(j===lap?' aria-current="true"':'')+'>Lap '+j+'</span>').join('')
- $('track').style.setProperty('--laps',laps.length)
- $('track').style.setProperty('--station-width',60*s+'px')
+ renderLap(slot())
+ $('track').style.setProperty('--station-width',workSeconds*s+'px')
  if(view!=null)$('returnStation').textContent=title(current(livePage()))
  $('track').className=transition?'changing':''
  function segment(k,j,buffer=false){
-  const past=!buffer&&j<focus,active=!buffer&&j===focus,rest=!buffer&&j===n&&transition
+  const past=!buffer&&j<focus,active=!holding()&&!buffer&&j===focus,rest=!buffer&&j===n&&transition
   const state=past?'past':active?'current':'later'
   const selected=!buffer&&view!=null&&view===j?' inspected':''
   const visible=active&&!transition
   const label=title(k)
-  return '<div class="seg '+state+selected+'" style="width:'+75*s+'px"><b '+(visible?'id="liveBar" ':rest?'id="pastBar" ':past&&j===n-1?'id="olderBar" ':'')+'aria-label="'+escapeText(title(k))+'">'+label+'</b><div class="rest '+(rest?'active':'')+'" aria-label="15 second transition"></div>'+strokes(visits,idOf(k),n,!buffer&&j===n,laps)+'</div>'
+  return '<div class="seg '+state+selected+'" style="width:'+cycleSeconds*s+'px"><b '+(visible?'id="liveBar" ':rest?'id="pastBar" ':past&&j===n-1?'id="olderBar" ':'')+'aria-label="'+escapeText(title(k))+'">'+label+'</b><div class="rest '+(rest?'active':'')+'" aria-label="'+transitionSeconds+' second transition"></div></div>'
  }
  let queue=''
  for(let j=-3;j<=5;j++)queue+=segment(j<0?key(circuit()[mod(index+j)]):current(n+1+j),n+1+Math.max(0,j),j<0)
  // At the start, show the circuit predecessor without recording a visit.
  const history=segment(current(n-1),n-1)
- $('belt').innerHTML=history+segment(current(n),n)+'<div class="futureClip" style="width:'+timelineSeconds*s+'px"><div id="future" style="margin-left:'+(-225*s)+'px">'+queue+'</div></div>'
+ $('belt').innerHTML=history+segment(current(n),n)+'<div class="futureClip" style="width:'+timelineSeconds*s+'px"><div id="future" style="margin-left:'+(-3*cycleSeconds*s)+'px">'+queue+'</div></div>'
  if(drag?.route&&drag.n===n)$('future').style.transform='translateX('+drag.dx+'px)'
 
  $('ticks').style.background='repeating-linear-gradient(to right,#c2b9b1 0 1px,transparent 1px '+5*s+'px)'
- $('track').setAttribute('aria-valuetext',live()?title(current(n+1)):duration(elapsed()))
+ $('track').setAttribute('aria-valuetext',live()?title(current(n+1)):duration(time))
 }
-
 
 function heightAt(phase){let u=(phase%1+1)%1;return 41-34*(1-Math.cos(Math.PI*(u<.375?u/.375:(1-u)/.625)))/2}
 function clock(){
-let e=elapsed(),t=e%75,n=Math.floor(e/75),tr=t>=60
+workoutSound.sync()
+let e=elapsed(),t=e%cycleSeconds,n=Math.floor(e/cycleSeconds),tr=t>=workSeconds
 if(drag?.route&&drag.n!==n)drag=null
-if(n!==lastSlot||tr!==lastPhase){
- if(n>lastSlot&&lastSlot>=0)rememberFinished(lastSlot)
- if(tr)rememberFinished(n)
+if(holding()){
+ const time=gymTime()
+ e=time
+ t=time%cycleSeconds
+ tr=t>=workSeconds
+ if(n!==lastSlot){draw();return}
+ if(bandSlot!==Math.floor(time/cycleSeconds)||bandRest!==tr)belt()
+}else if(n!==lastSlot||tr!==lastPhase){
  draw(motionFor(lastSlot,lastPhase,n,tr));return
 }
 let s=scale(),k=current(n),reps=run.sets[n]?.target??pref(k).target
-$('belt').style.transform='translate3d('+(-(75+t)*s)+'px,0,0)'
+$('belt').style.transform='translate3d('+(-(cycleSeconds+t)*s)+'px,0,0)'
 $('ticks').style.backgroundPositionX=(36-t)*s+'px'
 $('track').setAttribute('aria-valuenow',live()?circuit().indexOf(at(n+1))+1:Math.floor(e))
-const remaining=(tr?75:60)-t
+const remaining=(tr?cycleSeconds:workSeconds)-t
 $('counter').textContent=String(Math.ceil(remaining)).padStart(2,'0')
-$('pause').style.setProperty('--remaining',(run.ready?1:remaining/(tr?15:60))+'turn')
-
-$('counter').className=run.ready?'ready':'';if(run.ready){$('counter').textContent='Ready';$('wave').style.display='none';return}
+$('pause').style.setProperty('--remaining',remaining/(tr?transitionSeconds:workSeconds)+'turn')
 let wave=live()&&!tr&&isRep(k)&&view==null&&livePage()===n
 $('wave').style.display=wave?'block':'none'
-let phase=t*reps/60
+let phase=t*reps/workSeconds
 
 if(wave){let d='';for(let x=0;x<=200;x+=2)d+=(x?'L':'M')+x+' '+heightAt(phase+(x-100)/106).toFixed(2);$('curve').setAttribute('d',d);$('dot').setAttribute('cy',heightAt(phase)*100/48+'%')}
 }
 setInterval(()=>{if(screen==='work'&&!document.hidden)clock()},40)
 window.addEventListener('resize',()=>{if(screen==='work')belt();positionPanel()})
+function finishSets(remove=0){
+ const sets=loggedSets().sort((a,b)=>b.n-a.n)
+ let rank=0
+ return sets.map(r=>({r,rank:r.autofilled?++rank:0,cut:!!r.autofilled&&rank<=remove}))
+}
+function previewTrim(value){
+ const slider=$('trimCount')
+ const count=clamp(Math.round(Number(value)||0),0,+slider.max)
+ slider.value=count
+ $('trimValue').textContent=count
+ $('trimLess').disabled=count===0
+ $('trimMore').disabled=count===+slider.max
+ const rows=modal.querySelectorAll('.finishSet[data-rank]')
+ for(const row of rows){
+  const cut=+row.dataset.rank>0&&+row.dataset.rank<=count
+  row.classList.toggle('cut',cut)
+  if(row.dataset.rank!=='0')row.setAttribute('aria-pressed',cut)
+ }
+ $('finishCount').textContent=setCount(rows.length-count)
+}
+function setCount(n){return n+' '+(n===1?'set':'sets')+' to save'}
 function finishBox(){
-let count=loggedSets().length
-show('Finish workout?', '<div class="card">'+duration(elapsed()+(run.rewound||0))+' elapsed · '+count+(count===1?' set':' sets')+' logged</div>'+btn('finish()','Save workout','primary')+btn('closeBox()','Keep going','secondary')+btn('discard()','Discard workout','danger discardWorkout'),'finishPage',modal.open?'showHome()':'closeBox()')
+ const rows=finishSets(),count=rows.length,total=rows.filter(x=>x.rank).length
+ for(const r of Object.values(run.sets)){
+  if(r.visited&&r.value==null&&!skipped(r.n))rows.push({r,rank:0})
+ }
+ rows.sort((a,b)=>b.r.n-a.r.n)
+ const actions=btn('finish()','Save','saveSets')+btn('discard()','Discard','discardSets')+btn('closeBox()','Back','backSets')
+ const trim=total?`<div class="trimStepper">
+  <label for="trimCount">Remove last <b id="trimValue">0</b> autofilled</label>
+  <button id="trimLess" aria-label="Remove one fewer" onclick="previewTrim(+$('trimCount').value-1)">−</button>
+  <button id="trimMore" aria-label="Remove one more" onclick="previewTrim(+$('trimCount').value+1)">+</button>
+ </div><input type="range" id="trimCount" min="0" max="${total}" value="0" oninput="previewTrim(this.value)">`:''
+ let lap
+ const list=rows.map(({r,rank})=>{
+  const l=r.lap??lapAt(r.n)
+  const heading=lap===l?'':'<h3>Lap '+l+'</h3>'
+  lap=l
+  if(r.value==null)return heading+'<div class="finishSet"><span>'+escapeText(title(r.key))+'</span><span>'+(types[idOf(r.key)]==='bike'?'Timed':'No result')+'</span></div>'
+  const load=loaded(r.key)&&r.load!=null?loadText(r.key,r.load)+' × ':''
+  const result=isRep(r.key)?load+r.value+(load?'':' reps'):describe(r)
+  const effort=r.rating?effortLabel(r.rating,' '):'–'
+  const body='<span>'+escapeText(title(r.key))+'</span><span>'+escapeText(result)+'</span><span style="color:'+effortColors[r.rating||'Unrated']+'">'+effort+'</span><small>'+(rank?'Auto':'')+'</small>'
+  return heading+(rank?btn("previewTrim(+$('trimCount').value==="+rank+"?"+(rank-1)+":"+rank+")",body,'finishSet','data-rank="'+rank+'" aria-pressed="false"'):'<div class="finishSet" data-rank="0">'+body+'</div>')
+ }).join('')
+ show('Finish workout','<div class="finishTop"><div class="finishActions">'+actions+'</div><div class="finishSummary"><strong id="finishCount" aria-live="polite">'+setCount(count)+'</strong><span>'+duration(elapsed()+(run.rewound||0))+' elapsed</span></div>'+trim+'</div>'+list,'finishPage')
+ if(total)previewTrim(0)
 }
 function discard(){if(confirm('Discard this workout and its entries?')){run=db.active=null;save();home()}}
 function finish(){
-let sets=loggedSets().sort((a,b)=>a.n-b.n)
+const sets=finishSets(Number($('trimCount')?.value||0)).filter(x=>!x.cut).map(x=>x.r).reverse()
 for(const r of sets){
  r.lap??=lapAt(r.n)
  r.stationTitle??=title(r.key)
@@ -1303,7 +1559,7 @@ let seen=new Set()
 for(let r of sets){let k=r.key;if(seen.has(k))continue;seen.add(k)
  const target=nextTarget(r)
  if(!target)continue
- if(target.unit==='pin')pref(k).load=target.to
+ if(target.unit==='load')pref(k).load=target.to
  else if(target.unit==='reps')pref(k).target=target.to
  else (db.bikeTargets??={})[target.unit]=target.to
 }
@@ -1375,4 +1631,5 @@ if(!readyOnly())return notice('Finish your workout before importing')
 try{let d=validate(JSON.parse(await file.text()));if(confirm('Replace saved history and settings with '+d.sessions.length+' workouts from this backup?')){db=d;run=null;firstVisit=false;save();home();notice('History imported')}}catch{notice('Could not read this Circuit backup')}
 }
 home()
-if(firstVisit)showHome()
+if(['?settings','?sound'].includes(location.search))workoutSound.panel()
+else if(firstVisit)showHome()

@@ -53,3 +53,51 @@
   transform:none;
   filter:brightness(.89);
 }
+
+/* Workout audio */
+#soundModes{display:flex;margin:2px var(--side) 5px;clip-path:inset(0 round 8px);background:#ffffff14}
+#workNav.panelOpen + #soundModes{display:none}
+.soundMode{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:0;height:28px;min-height:28px;background:transparent;color:#eee8e1;font-size:13px;font-weight:600;border-radius:0;border:0}
+.soundMode svg{width:14px;height:14px}
+.soundMode+.soundMode{border-left:1px solid #ffffff26}
+.soundMode[aria-pressed=true]{background:var(--orange);color:#221f1b}
+@media(max-height:735px){#work{overflow-y:auto}#work .stationPage{min-height:490px}}
+#modal.soundPanel{background:var(--gold);padding-inline:var(--side)}
+.soundPanel h3{margin:20px 0 3px;font-size:19px;letter-spacing:-.5px}
+.soundGroup{margin-top:10px;border-radius:16px;overflow:hidden;background:var(--tile)}
+.soundGroup>*+*{border-top:1px solid #dcd6ce}
+.soundGroup label,.cueRow{display:flex;align-items:center;margin:0;cursor:pointer}
+.soundGroup label{flex:1;gap:12px;min-height:50px;font-size:16px;padding:8px 14px}
+.soundGroup .soundCheck{justify-content:space-between}
+.soundGroup input{margin:0;accent-color:#ad4000;width:21px;height:21px;min-height:0;flex:none}
+.cueRow{padding-right:9px;background:linear-gradient(to right,var(--apricot) var(--played,0%),transparent var(--played,0%))}
+.cueRow label{min-height:68px;padding-right:5px}
+.cueRow small{display:block;font-size:13px;margin-top:2px}
+.cueRow:has(:checked){background-color:#fff0df}
+.playCue{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#302c27;color:white}
+#soundStatus{min-height:30px;text-align:center;padding:6px;color:var(--accent);font-weight:650;font-size:14px}
+.soundPanel>small{display:block}
+@media(max-width:360px){#workNav #pause{margin:0 2px}#workNav .finishWorkout{min-width:0;padding:0 4px}}
+.soundGroup{clip-path:inset(0 round 16px)}
+
+/* Finish review keeps the decision and the removal preview in reach. */
+#modal.finishPage{padding:0 var(--side) 18px;background:var(--paper);font-variant-numeric:tabular-nums}
+#modal.finishPage header{display:none}
+.finishTop{position:sticky;top:0;background:var(--paper);z-index:1;padding:12px 0 6px;border-bottom:1px solid #ded6cc}
+.finishActions,.finishSummary,.trimStepper{display:flex;align-items:center;gap:7px}
+.finishActions button,.trimStepper button{background:#ebe6df;color:#352c25;font-size:16px;font-weight:650;height:44px;flex:1;border-radius:13px;padding:0}
+.finishActions .saveSets{background:var(--orange);color:#221e19;flex:1.35}
+.finishActions .discardSets{color:#a12620}
+.finishSummary{justify-content:space-between;font-size:15px;margin:10px 0 4px}
+.finishSummary span{font-size:13px;color:#66594e}
+.trimStepper label{margin:0;flex:1;font-size:15px}
+.trimStepper button{flex:0 0 44px;font-size:23px}
+.trimStepper button:disabled{opacity:.4}
+#trimCount{display:block;width:100%;height:32px;min-height:0;padding:0;margin:0;accent-color:#b34900;appearance:auto}
+.finishPage h3{font-size:14px;margin:12px 0 3px}
+#modal .finishSet{width:100%;display:grid;grid-template-columns:1fr auto 55px 32px;gap:5px;align-items:center;text-align:left;background:none;padding:6px 0;margin:0;border:0;border-bottom:1px solid #ded6cc;min-height:39px;font-size:13px;line-height:1.15;font-weight:500;color:inherit}
+.finishSet span:first-child{font-weight:650}
+.finishSet span:nth-child(3),.finishSet small{text-align:right;font-size:12px}
+.finishSet small{color:#76624e}
+#modal .finishSet.cut{background:#fce7df;text-decoration:line-through;color:#913e31}
+@media(max-width:355px){#modal .finishSet{grid-template-columns:1fr auto 47px 28px;font-size:12px}.finishSet span:nth-child(3),.finishSet small{font-size:11px}}

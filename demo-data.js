@@ -45,7 +45,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 4,
+          "load": 55,
           "unit": "mi",
           "rating": "Easy",
           "manual": true
@@ -164,13 +164,13 @@ const examples = {
           "n": 13,
           "lap": 1,
           "key": "12:0",
-          "value": 0.24,
+          "value": 0.2,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Easy",
           "manual": true,
-          "distanceTarget": 0.24
+          "distanceTarget": 0.2
         },
         {
           "n": 14,
@@ -189,7 +189,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 5,
+          "load": 50,
           "unit": "mi",
           "rating": "Easy",
           "manual": true
@@ -245,7 +245,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 4,
+          "load": 55,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -364,13 +364,13 @@ const examples = {
           "n": 33,
           "lap": 2,
           "key": "12:0",
-          "value": 0.23,
+          "value": 0.2,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Good",
           "manual": true,
-          "distanceTarget": 0.24
+          "distanceTarget": 0.2
         },
         {
           "n": 34,
@@ -389,7 +389,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 5,
+          "load": 50,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -452,7 +452,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 5,
+          "load": 70,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -571,13 +571,13 @@ const examples = {
           "n": 13,
           "lap": 1,
           "key": "12:0",
-          "value": 0.26,
+          "value": 0.3,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Easy",
           "manual": true,
-          "distanceTarget": 0.25
+          "distanceTarget": 0.3
         },
         {
           "n": 14,
@@ -596,7 +596,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 6,
+          "load": 60,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -659,7 +659,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 5,
+          "load": 70,
           "unit": "mi",
           "rating": "Easy",
           "manual": true
@@ -767,13 +767,13 @@ const examples = {
           "n": 12,
           "lap": 1,
           "key": "12:0",
-          "value": 0.25,
+          "value": 0.3,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Hard",
           "manual": true,
-          "distanceTarget": 0.26
+          "distanceTarget": 0.3
         },
         {
           "n": 13,
@@ -792,7 +792,7 @@ const examples = {
           "key": "14:0",
           "value": 16,
           "target": 15,
-          "load": 6,
+          "load": 60,
           "unit": "mi",
           "rating": "Easy",
           "manual": true
@@ -847,7 +847,7 @@ const examples = {
           "key": "20:0",
           "value": 13,
           "target": 15,
-          "load": 5,
+          "load": 70,
           "unit": "mi",
           "rating": "Hard",
           "manual": true
@@ -966,13 +966,13 @@ const examples = {
           "n": 32,
           "lap": 2,
           "key": "12:0",
-          "value": 0.24,
+          "value": 0.2,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Good",
           "manual": true,
-          "distanceTarget": 0.26
+          "distanceTarget": 0.3
         },
         {
           "n": 33,
@@ -991,7 +991,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 6,
+          "load": 60,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -1059,7 +1059,7 @@ const examples = {
           "key": "20:0",
           "value": 13,
           "target": 15,
-          "load": 6,
+          "load": 85,
           "unit": "mi",
           "rating": "Hard",
           "manual": true
@@ -1178,13 +1178,13 @@ const examples = {
           "n": 13,
           "lap": 1,
           "key": "12:0",
-          "value": 0.26,
+          "value": 0.3,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Good",
           "manual": true,
-          "distanceTarget": 0.25
+          "distanceTarget": 0.3
         },
         {
           "n": 14,
@@ -1203,7 +1203,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 7,
+          "load": 70,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -1258,7 +1258,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 6,
+          "load": 85,
           "unit": "mi",
           "rating": null,
           "manual": true
@@ -1377,13 +1377,13 @@ const examples = {
           "n": 33,
           "lap": 2,
           "key": "12:0",
-          "value": 0.25,
+          "value": 0.3,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Good",
           "manual": true,
-          "distanceTarget": 0.25
+          "distanceTarget": 0.3
         },
         {
           "n": 34,
@@ -1402,7 +1402,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 7,
+          "load": 70,
           "unit": "mi",
           "rating": null,
           "manual": true
@@ -1457,7 +1457,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 6,
+          "load": 85,
           "unit": "mi",
           "rating": null,
           "manual": true
@@ -1576,13 +1576,13 @@ const examples = {
           "n": 53,
           "lap": 3,
           "key": "12:0",
-          "value": 0.24,
+          "value": 0.2,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Good",
           "manual": true,
-          "distanceTarget": 0.25
+          "distanceTarget": 0.3
         },
         {
           "n": 54,
@@ -1601,7 +1601,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 7,
+          "load": 70,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -1664,7 +1664,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 5,
+          "load": 70,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -1783,13 +1783,13 @@ const examples = {
           "n": 13,
           "lap": 1,
           "key": "12:0",
-          "value": 0.27,
+          "value": 0.3,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Easy",
           "manual": true,
-          "distanceTarget": 0.25
+          "distanceTarget": 0.3
         },
         {
           "n": 14,
@@ -1808,7 +1808,7 @@ const examples = {
           "key": "14:0",
           "value": 13,
           "target": 15,
-          "load": 7,
+          "load": 70,
           "unit": "mi",
           "rating": "Hard",
           "manual": true
@@ -1863,7 +1863,7 @@ const examples = {
           "key": "20:0",
           "value": 15,
           "target": 15,
-          "load": 5,
+          "load": 70,
           "unit": "mi",
           "rating": "Easy",
           "manual": true
@@ -1982,13 +1982,13 @@ const examples = {
           "n": 33,
           "lap": 2,
           "key": "12:0",
-          "value": 0.26,
+          "value": 0.3,
           "target": 15,
           "load": null,
           "unit": "mi",
           "rating": "Good",
           "manual": true,
-          "distanceTarget": 0.25
+          "distanceTarget": 0.3
         },
         {
           "n": 34,
@@ -2007,7 +2007,7 @@ const examples = {
           "key": "14:0",
           "value": 15,
           "target": 15,
-          "load": 7,
+          "load": 70,
           "unit": "mi",
           "rating": "Good",
           "manual": true
@@ -2059,8 +2059,8 @@ const examples = {
     },
     "20:0": {
       "target": 15,
-      "load": 5,
-      "step": 1
+      "load": 70,
+      "step": 15
     },
     "2:0": {
       "target": 15,
@@ -2129,8 +2129,8 @@ const examples = {
     },
     "14:0": {
       "target": 15,
-      "load": 6,
-      "step": 1
+      "load": 60,
+      "step": 10
     },
     "15:0": {
       "target": 15,
@@ -2156,7 +2156,7 @@ const examples = {
   "modes": {},
   "active": null,
   "bikeTargets": {
-    "mi": 0.26
+    "mi": 0.3
   }
 };
 

@@ -1,10 +1,22 @@
 # Circuit Workout Log
 
-A mobile workout log for a 20-station circuit with 60 seconds of exercise and 15 seconds to change stations.
+A mobile workout log for a 22-station circuit with 60 seconds of exercise and 20 seconds to change stations.
 
 Open [index.html](index.html) in a browser. The timer starts paused. Pick a station, then press play at the gym's start bell. Swipe between stations to review sets. Drag the timeline to change upcoming stations while running or to adjust the clock while paused.
 
 [demo.html](demo.html) uses five fictional workouts and a separate local storage key.
+
+## Workout sound
+
+On the workout screen tap Track, Mix, or Cues. Tap the selected mode again to mute. Settings controls announcements and rep rhythm. The clock runs independently of audio. Pausing audio from the lock screen mutes the track while the workout continues.
+
+- Track plays a single looping WAV with all prompts and beats.
+- Mix uses the same WAV and requests ambient playback alongside other apps. Unsupported browsers may interrupt other audio.
+- Cues schedules individual Web Audio sounds while the page is visible. Missed sounds are skipped when returning.
+
+For a quick check, start a podcast, open the demo, select a mode and press Play. A fresh demo starts 48 seconds into a station. Listen for the next announcement after 12 seconds and the next station after another 20 seconds. Repeat with the screen locked.
+
+The site ships with the spoken prompts in `voice.js`. After adding or renaming a station, run `./make-voice.ps1` on Windows with Microsoft Zira Desktop installed to regenerate them.
 
 ## Data
 
