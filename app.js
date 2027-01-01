@@ -850,7 +850,7 @@ function lapGraph(k,lap,n=null){
   const result=planned?'–':r.fivePlus?'5+':String(r.value)
   const font=Math.min(17,(step-5)/(.65*result.length))
   const ink=planned||!r.rating?'#625d57':color
-  const mark=`<text x="${x}" y="${y+font*.35}" font-size="${font}" font-weight="900" text-anchor="middle" fill="${ink}" ${r.autofilled?'fill-opacity=".55" ':''}paint-order="stroke" stroke="${compact?'var(--station)':'#fffcf8'}" stroke-width="4" stroke-linejoin="round">${escapeText(result)}</text>`
+  const mark=`<text x="${x}" y="${y+font*.35}" font-size="${font}" font-weight="900" text-anchor="middle" fill="${ink}" paint-order="stroke" stroke="${compact?'var(--station)':'#fffcf8'}" stroke-width="4" stroke-linejoin="round">${escapeText(result)}</text>`
   parts.push('<g><title>'+escapeText(caption+(missed?', goal missed':''))+'</title>'+mark+(!compact&&loaded(k)?text(x,y-12,v,String(v).length>4?11:13,'#322b27','middle',650):'')+'</g>')
   if(!compact&&id!==17&&!planned&&!today&&goal!=null&&goal!==currentGoal){
    const note=String(goal)
@@ -919,6 +919,20 @@ function jumpFromTracker(id){
  if(modal.open&&modal.className==='finishPage')return
  if(run.ready){jump(index);return}
  const n=slot()
+ if(live()&&!upNext()){
+  // Browse the nearest occurrence without changing the clock or the route.
+  const shown=displayedSlot(),size=circuit().length
+  for(let distance=0;distance<=size;distance++){
+   for(const target of [n+distance,n-distance]){
+    if(target<0||at(target)!==id)continue
+    closeBox()
+    viewPage(target===livePage()?null:target,target<shown?-1:1)
+    return
+   }
+  }
+  notice('Station unavailable in this lap')
+  return
+ }
  view=null
  closeBox()
  if(id===at(n)){delete run.preparedFor;draw();return}
@@ -972,7 +986,7 @@ function bindTracker(){
  zone.onkeydown=e=>{
   if(drag||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
   e.preventDefault()
-  const route=circuit(),i=route.indexOf(at(livePage()))
+  const route=circuit(),i=route.indexOf(at(displayedSlot()))
   jumpFromTracker(route[e.key==='Home'?0:e.key==='End'?route.length-1:mod(i+(e.key==='ArrowRight'?1:-1))])
  }
 }
@@ -1571,8 +1585,9 @@ function renderLap(n){
  if(drag?.tracker){
   for(const row of strip.children)row.children[columns.get(drag.station)]?.classList.add('aim')
  }else{
-  zone.setAttribute('aria-valuenow',columns.get(id)+1)
-  zone.setAttribute('aria-valuetext',title(current(n)))
+  const selected=displayedSlot()
+  zone.setAttribute('aria-valuenow',columns.get(at(selected))+1)
+  zone.setAttribute('aria-valuetext',title(current(selected)))
  }
  if(resize&&modal.open)positionPanel()
 }

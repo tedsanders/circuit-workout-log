@@ -12,13 +12,13 @@ const files={
  'photos.js':'eb8e6483ab53d8b3',
  'voice.js':'c5813801047441ee',
  'sound.js':'195f2dc11c41906f',
- 'app.js':'282e67f099b4738f',
+ 'app.js':'93949debf9b2b0b4',
  'icon-32.png':'f50041397f9f96b9',
  'icon-180.png':'a715b785bbc72b4e',
  'icon-192.png':'da7a411e284be1bf',
  'icon-512.png':'882554d422e0696f'
 }
-const version='00655eb843f946d0'
+const version='c0ffc8bd8a52d5c2'
 const prefix='circuit-gym-log-',cacheName=prefix+version
 const address=name=>new URL(name,self.registration.scope).href
 
