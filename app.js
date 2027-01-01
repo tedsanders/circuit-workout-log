@@ -292,7 +292,22 @@ const title=k=>!stationNumber(k)?stationName(k):stationNumber(k)+'. '+stationNam
 const poundStacks={20:{min:10,max:295,step:15},14:{min:10,max:200,step:10}}
 const loaded=k=>['pin','plate','lb'].includes(types[idOf(k)])
 const poundStack=k=>poundStacks[idOf(k)]
-const defaultLoad=k=>loaded(k)?poundStack(k)?.min??1:null
+// Starting settings by permanent machine ID, in the units printed on the stack.
+const startingLoads={
+ 20:130, // Pec fly, nearest setting to 135 lb
+ 2:6, 19:6, // Hip abduction and adduction
+ 4:6, // Chest press
+ 6:8, // Mid row
+ 8:6, // Shoulder press
+ 21:7, // Leg press
+ 9:6, // Lat pulldown
+ 11:6, // Seated dip
+ 13:6, // Biceps curl
+ 14:60, // Seated crunch (lb)
+ 15:4, // Leg extension
+ 18:6 // Leg curl
+}
+const defaultLoad=k=>loaded(k)?startingLoads[idOf(k)]??poundStack(k)?.min??6:null
 const loadName=k=>types[idOf(k)]==='plate'?'Plate':'Pin'
 const loadText=(k,v)=>poundStack(k)?v+' lb':loadName(k)+' '+v
 function validLoad(k,v){
@@ -307,7 +322,7 @@ function pref(k){
  const p=db.prefs[k]??={target:15,load:null,step:1}
  const stack=poundStack(k)
  if(stack){
-  if(!validLoad(k,p.load))p.load=stack.min
+  if(!validLoad(k,p.load))p.load=defaultLoad(k)
   if(!p.step||p.step%stack.step)p.step=stack.step
  }else p.load??=defaultLoad(k)
  return p
