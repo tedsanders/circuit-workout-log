@@ -1,20 +1,20 @@
-# Circuit Workout Log
+# Circuit Gym Log
 
 A mobile workout log for a 22-station circuit with 60 seconds of exercise and 20 seconds to change stations.
 
 Open [index.html](index.html) in a browser. The timer starts paused. Pick a station, then press play at the gym's start bell. Swipe between stations to review sets. Drag the timeline to change upcoming stations while running or to adjust the clock while paused.
 
-[demo.html](demo.html) uses five fictional workouts and a separate local storage key.
+[demo.html](demo.html) starts with an empty history and keeps it separate from the real app.
 
 ## Workout sound
 
-On the workout screen tap Track, Mix, or Cues. Tap the selected mode again to mute. Settings controls announcements and rep rhythm. The clock runs independently of audio. Pausing audio from the lock screen mutes the track while the workout continues.
+Choose a sound mode in Settings. Each workout starts muted. Tap the speaker beside Play to turn sound on or off independently of the workout clock. Pausing audio from the lock screen also mutes the track.
 
-- Track plays a single looping WAV with all prompts and beats.
-- Mix uses the same WAV and requests ambient playback alongside other apps. Unsupported browsers may interrupt other audio.
-- Cues schedules individual Web Audio sounds while the page is visible. Missed sounds are skipped when returning.
+- Track loops announcements and beats, including with the screen locked. It may interrupt other audio.
+- Mix requests ambient playback alongside other apps. Keep the workout visible. Unsupported browsers may interrupt other audio.
+- Disabled hides the speaker and turns off workout audio.
 
-For a quick check, start a podcast, open the demo, select a mode and press Play. A fresh demo starts 48 seconds into a station. Listen for the next announcement after 12 seconds and the next station after another 20 seconds. Repeat with the screen locked.
+For a quick check, start a podcast, open the demo, select a mode, tap the speaker and press Play. Listen for the next announcement after 60 seconds and the next station after another 20 seconds. To get there sooner, drag the timeline before pressing Play. Repeat with the screen locked.
 
 The site ships with the spoken prompts in `voice.js`. After adding or renaming a station, run `./make-voice.ps1` on Windows with Microsoft Zira Desktop installed to regenerate them.
 
@@ -25,6 +25,11 @@ Workouts and settings stay in the current browser. Export history from the menu 
 ## Hosting
 
 The site uses relative paths and needs no build step. For GitHub Pages, publish the root of the main branch. The site includes the station photos and runs without external services.
+
+After the first visit over HTTPS, `sw.js` keeps the app's files on the phone so it opens without a signal. It never touches workout history.
+
+Before every release, run `./update-offline.ps1` on Windows and commit `sw.js` with the other changes. Phones download the new version in the background and use it the next time the app is closed and opened. If the script isn't run, phones keep the previous version. Add `-Check` to see whether it needs running. When the app starts using a new file, add it to the list in `sw.js`.
+
 ## Changing the circuit
 
 Edit the `stations` list at the top of `app.js`. Its order sets the station numbers. Each row has a permanent numeric ID, display name, measurement type, and photo index. For example, Mid row is station 8 but its ID is 6.

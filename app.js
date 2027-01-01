@@ -52,9 +52,32 @@ const mod=(n,l=circuit().length)=>(n%l+l)%l, clamp=(v,a,b)=>Math.max(a,Math.min(
 const fresh=()=>({version:4,order:stationOrder.slice(),modes:{},prefs:{},sessions:[],active:null,unit:'mi'})
 let persistent=true,firstVisit=false
 const demoMode = typeof examples !== 'undefined'
-const storageKey = demoMode ? 'circuit.metro.demo.counts.v3' : 'circuit.metro.v1'
-const initialData = () => demoMode ? examples : fresh()
-const storage={load(){try{const saved=localStorage.getItem(storageKey);firstVisit=!demoMode&&saved===null;return JSON.parse(saved)||initialData()}catch{persistent=false;return initialData()}},save(data){try{localStorage.setItem(storageKey,JSON.stringify(data))}catch{persistent=false;notice('Storage unavailable · export before closing')}}}
+const storageKey = demoMode ? 'circuit.metro.demo.counts.v4' : 'circuit.metro.v1'
+// demo.html sets examples to null for an empty, separate history.
+const exampleData = demoMode ? examples : null
+const initialData = () => exampleData ?? fresh()
+// knownRaw is the stored text this tab last read or wrote. Anything else in
+// storage came from another tab. Saving stops while recovery is on screen.
+let knownRaw=null,recovery=null
+const storage={
+ load(){
+  try{knownRaw=localStorage.getItem(storageKey)}catch{persistent=false;return initialData()}
+  firstVisit=!exampleData&&knownRaw===null
+  return JSON.parse(knownRaw)||initialData()
+ },
+ // False means another tab saved first and nothing was written.
+ save(data){
+  if(recovery)return true
+  try{
+   const found=localStorage.getItem(storageKey)
+   if(found!==null&&found!==knownRaw)return false
+   const raw=JSON.stringify(data)
+   localStorage.setItem(storageKey,raw)
+   knownRaw=raw
+  }catch{persistent=false;notice('Storage unavailable · export before closing')}
+  return true
+ }
+}
 function migrate(data){
  // Older exports stored the interval index and skipped stations, but no lap.
  for(const session of data.sessions||[]){
@@ -185,12 +208,81 @@ function recordTitle(k,order){
 const unrollPreview=demoMode&&document.body.hasAttribute('data-unroll')
 if(unrollPreview){
  storage.load=initialData
- storage.save=()=>{}
+ storage.save=()=>true
 }
-const stored=migrate(storage.load())
-const needsCatalogSave=stored.defaultStart!=null||stored.order.join(',')!==stationOrder.join(',')||stored.sessions.some(s=>s.sets.some(r=>r.stationTitle==null))
-let db=reconcileStations(stored),run=db.active,screen='',view=null,drag=null,lastSlot=-1,lastPhase='',noticeTimer,wake,selected='4:0'
-const save=()=>{storage.save(db);workoutSound.changed()}
+let needsCatalogSave=false
+function prepareData(data){
+ const object=v=>v!=null&&typeof v==='object'&&!Array.isArray(v)
+ if(!object(data)||!(data.version<=4))throw Error('Unsupported data version')
+ if(!Array.isArray(data.order)||!Array.isArray(data.sessions)||!data.sessions.every(s=>Array.isArray(s?.sets)&&s.sets.every(r=>typeof r?.key==='string')))throw Error('Invalid workout history')
+ data.modes??={}
+ data.prefs??={}
+ const active=data.active
+ if(active!=null&&(!Array.isArray(active.anchors)||!active.anchors.length||!active.anchors.every(x=>Number.isInteger(x?.n)&&Number.isInteger(x.index))||!object(active.sets)||!Object.values(active.sets).every(r=>typeof r?.key==='string')||!Number.isFinite(active.t)))throw Error('Invalid workout in progress')
+ if(active)active.loads??={}
+ migrate(data)
+ needsCatalogSave=data.defaultStart!=null||data.order.join(',')!==stationOrder.join(',')||data.sessions.some(s=>s.sets.some(r=>r.stationTitle==null))
+ return reconcileStations(data)
+}
+function loadData(){
+ try{return prepareData(storage.load())}
+ catch(error){
+  console.error(error)
+  recovery={raw:knownRaw}
+  needsCatalogSave=false
+  return fresh()
+ }
+}
+let db=loadData(),run=db.active,screen='',view=null,drag=null,lastSlot=-1,lastPhase='',noticeTimer,wake,selected='4:0'
+const loadedRaw=knownRaw
+function save(){
+ if(!storage.save(db)){adoptStored(true);return false}
+ workoutSound.changed()
+ return true
+}
+// The newest save wins. Catch up before this tab can write an older copy.
+function adoptStored(announce=false){
+ if(recovery||unrollPreview)return
+ let raw
+ try{raw=localStorage.getItem(storageKey)}catch{return}
+ if(raw===null||raw===knownRaw)return
+ let next
+ try{next=prepareData(JSON.parse(raw))}
+ catch(error){console.error(error);showRecovery(raw);return}
+ knownRaw=raw
+ db=next
+ run=db.active
+ firstVisit=false
+ home()
+ workoutSound.transport(run.t)
+ if(announce)notice('Updated from another tab')
+}
+window.addEventListener('storage',e=>{if(e.key===storageKey)adoptStored()})
+window.addEventListener('pageshow',()=>adoptStored())
+document.addEventListener('pointerdown',()=>adoptStored(true),true)
+function showRecovery(raw){
+ recovery={raw}
+ workoutSound.reset()
+ closeBox()
+ screen='recovery'
+ phone.innerHTML='<main class="recovery"><h1>Your saved workouts couldn’t be opened</h1><p>Nothing has been deleted. Export the saved data before starting over. If the app was just updated, close it completely and open it again first.</p>'+
+  btn('location.reload()','Reload','primary')+btn('exportRecovery()','Export saved data','soft')+btn('startOver()','Start over','soft')+'</main>'
+}
+function exportRecovery(){
+ saveFile(recovery.raw??'','circuit-recovery-')
+}
+function startOver(){
+ if(!confirm('Start with an empty history? The unreadable data stays in this browser as a separate copy.'))return
+ try{
+  if(recovery.raw!=null)localStorage.setItem(storageKey+'.unreadable.'+Date.now(),recovery.raw)
+  knownRaw=localStorage.getItem(storageKey)
+ }catch{alert('There isn’t room to keep a copy. Export the saved data first, then clear this site’s data in browser settings.');return}
+ recovery=null
+ db=fresh()
+ run=null
+ home()
+ showHome()
+}
 if(needsCatalogSave)save()
 const key=id=>id+':'+(db.modes[id]||0)
 const idOf=k=>Number(k.split(':')[0])
@@ -274,7 +366,15 @@ function lapAt(n){
  return 1+Math.floor(stationOffset(n)/circuit().length)
 }
 function current(n){return run.sets[n]?.key||key(at(n))}
-const records=k=>db.sessions.flatMap(s=>s.sets.filter(r=>r.key===k&&r.value!=null&&(idOf(k)!=12||r.unit==db.unit)).map(r=>({...r,date:s.date})))
+// Keep each ride as entered. Convert copies so charts and lists share one unit.
+const meters={mi:1609.344,km:1000,m:1}
+function inUnit(r,unit){
+ if(types[idOf(r.key)]!=='distance'||r.unit===unit)return r
+ const precision=unit==='m'?1:100
+ const convert=v=>v==null?v:Math.round(v*meters[r.unit]/meters[unit]*precision)/precision
+ return {...r,value:convert(r.value),distanceTarget:convert(r.distanceTarget),unit}
+}
+const records=k=>db.sessions.flatMap(s=>s.sets.filter(r=>r.key===k&&r.value!=null).map(r=>({...inUnit(r,db.unit),date:s.date})))
 function notice(msg){$('toast')?.remove();let t=document.createElement('div');t.id='toast';t.textContent=msg;phone.append(t);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.remove(),2600)}
 function positionPanel(){
  if(!modal.open)return
@@ -326,7 +426,7 @@ function showHome(){
   btn('closeBox()','<img src="'+stationPhotos[at(livePage())]+'" alt=""><span class="fill">Back to workout<small>'+escapeText(title(current(livePage())))+'</small></span>','homeWorkout')
  const links=homeLink('stations','Manage stations','manageStations()')+
   homeLink('chart','Progress','progress()')+homeLink('history','History','workoutHistory()')+
-  homeLink('settings','Settings','workoutSound.panel()')
+  homeLink('settings','Sound settings','workoutSound.panel()')
  const tools=(standalone?'':homeLink('add','Add to Home Screen','installHelp()'))+
   homeLink('down','Export data','downloadData()')+
   homeLink('up','Import data','importData()')
@@ -338,7 +438,11 @@ function importData(){
  $('upload').click()
 }
 function installHelp(){
- show('Add to Home Screen',`<p>On iPhone, open Circuit in Safari, tap Share, then Add to Home Screen.</p><p>On Android, open Chrome’s menu and tap Add to Home screen.</p><p>Workout data stays in this browser. Export a backup before switching to the installed app.</p>`)
+ const steps=list=>'<ol>'+list.map(step=>'<li>'+step+'</li>').join('')+'</ol>'
+ const move=db.sessions.length?'<p>The iPhone app starts with an empty history. To keep your workouts, export your data here, then import it in the app.</p>':''
+ show('Add to Home Screen','<h3>iPhone (Safari)</h3>'+steps(['Tap <b>≡</b> to the left of the address, then <b>Share</b>.','Tap <b>View More</b>, then <b>Add to Home Screen</b>.','Keep <b>Open as Web App</b> on, then tap <b>Add</b>.'])+
+  move+
+  '<h3>Android (Chrome)</h3>'+steps(['Tap the <b>⋮</b> menu.','Tap <b>Add to Home screen</b> and follow the prompts.']),'installPage')
 }
 function workoutHistory(expanded=-1,scroll=0){
  if(!db.sessions.length)return show('History','<p>Save your first workout to review it here, organized by date and lap.</p>','sessionHistory')
@@ -359,7 +463,7 @@ function workoutHistory(expanded=-1,scroll=0){
    details.lastElementChild.innerHTML=db.sessions[i].sets.map((r,j)=>{
     const heading=r.lap!==lap?'<h3>Lap '+r.lap+'</h3>':''
     lap=r.lap
-    const effort=r.rating?'<small class="effort '+r.rating+'">'+effortLabel(r.rating,' ')+'</small>':''
+    const effort=r.rating?'<small class="effort '+r.rating+'">'+effortLabel(r.rating,' ')+autoLabel(r)+'</small>':''
     return heading+btn('editHistorySet('+i+','+j+')','<span class="fill"><b>'+escapeText(r.stationTitle??title(r.key))+'</b><small>'+escapeText(describe(r))+'</small></span>'+effort+icon('right',15),'item')
    }).join('')||'<p>No sets logged</p>'
   }
@@ -412,7 +516,7 @@ function startBox(){
  save();view=null;work()
 }
 async function stayAwake(){if(screen==='work'&&run&&!run.ready&&navigator.wakeLock&&(!wake||wake.released))try{wake=await navigator.wakeLock.request('screen')}catch{}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)stayAwake()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){adoptStored();stayAwake()}})
 function loopPosition(index){
  const row=Math.min(index+1,db.order.length-index)
  return 'style="grid-area:'+row+'/'+(index<db.order.length/2?1:2)+'"'
@@ -643,7 +747,7 @@ const effortColors={Easy:'#2864b8',Good:'#107858',Hard:'#c6343e',Unrated:'#85858
 function lapSeries(k,lap,n=null,unit=db.unit){
  const compact=n!=null,rows=compact?db.sessions.slice(-7):db.sessions
  function point(sets,date,today=false){
-  const matches=sets.filter(r=>r.key===k&&r.value!=null&&(r.lap??1)===lap&&(types[idOf(k)]!=='distance'||r.unit===unit))
+  const matches=sets.filter(r=>r.key===k&&r.value!=null&&(r.lap??1)===lap).map(r=>inUnit(r,unit))
   const r=today?matches.find(x=>x.n===n)??matches.at(-1):matches.at(-1)
   return {date,today,r:r??null,value:r?(loaded(k)?r.load:plotValue(r.value)):null}
  }
@@ -738,7 +842,7 @@ function lapGraph(k,lap,n=null){
   const rate=r.rating||'Unrated',color=effortColors[rate]||effortColors.Unrated
   let v=!loaded(k)&&repRange(r.value)?r.value:r.fivePlus?'5+':convert(value)
   if(compact&&typeof v==='number'&&String(v).length>5)v=+v.toPrecision(3)
-  const caption=planned?'Today, '+(loaded(k)?'selected weight ':'goal ')+v+' '+(loaded(k)?'':metric)+', '+rate:(today?'Today':dateText(date))+', '+describe(r)+(isRep(k)?' of '+r.target+' reps':'')+', '+rate
+  const caption=planned?'Today, '+(loaded(k)?'selected weight ':'goal ')+v+' '+(loaded(k)?'':metric)+', '+rate:(today?'Today':dateText(date))+', '+describe(r)+(isRep(k)?' of '+r.target+' reps':'')+', '+rate+autoLabel(r)
   labels.push(caption)
   if(prior)links.push('<path d="M'+prior.x+' '+prior.y+'L'+x+' '+y+'" stroke="#aaa097" stroke-width="1.8" fill="none"/>')
   const goal=isRep(k)?r.target:types[id]==='distance'?r.distanceTarget:null
@@ -746,7 +850,7 @@ function lapGraph(k,lap,n=null){
   const result=planned?'–':r.fivePlus?'5+':String(r.value)
   const font=Math.min(17,(step-5)/(.65*result.length))
   const ink=planned||!r.rating?'#625d57':color
-  const mark=`<text x="${x}" y="${y+font*.35}" font-size="${font}" font-weight="900" text-anchor="middle" fill="${ink}" paint-order="stroke" stroke="${compact?'var(--station)':'#fffcf8'}" stroke-width="4" stroke-linejoin="round">${escapeText(result)}</text>`
+  const mark=`<text x="${x}" y="${y+font*.35}" font-size="${font}" font-weight="900" text-anchor="middle" fill="${ink}" ${r.autofilled?'fill-opacity=".55" ':''}paint-order="stroke" stroke="${compact?'var(--station)':'#fffcf8'}" stroke-width="4" stroke-linejoin="round">${escapeText(result)}</text>`
   parts.push('<g><title>'+escapeText(caption+(missed?', goal missed':''))+'</title>'+mark+(!compact&&loaded(k)?text(x,y-12,v,String(v).length>4?11:13,'#322b27','middle',650):'')+'</g>')
   if(!compact&&id!==17&&!planned&&!today&&goal!=null&&goal!==currentGoal){
    const note=String(goal)
@@ -774,10 +878,10 @@ drag=null;closeBox();screen='work'
 phone.innerHTML=`<div class="timerBar"><header class="row" id="workNav">
  <button class="ico" id="homeToggle" aria-label="Home" aria-controls="modal" onclick="showHome()">${icon('home')}</button>
  <div class="clockReadout"><b id="counter"></b></div>
- <div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg> ${btn('finishBox()','Finish','finishWorkout','aria-label="Finish workout"')}<button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div><button id="pause" onclick="toggleClock()"></button>
+ <div id="pace"><svg id="wave" style="overflow:visible"><svg width="100%" height="100%" viewBox="0 0 200 48" preserveAspectRatio="none"><path id="curve" stroke="#ffc593" stroke-width="2.6" fill="none"/><path d="M100 1V47" stroke="#ffffff55"/></svg><circle id="dot" cx="50%" r="6" fill="#ff893d"/></svg> ${btn('finishBox()','Finish','finishWorkout','aria-label="Finish workout"')}<button id="backLive" class="returnLive" onclick="closeBox();viewPage(null,view<=slot()?1:-1)" hidden>Return to <strong id="returnStation"></strong></button></div>${workoutSound.button()}<button id="pause" onclick="toggleClock()"></button>
 
 </header>
-${workoutSound.button()}<div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div></div>
+<div id="track" role="slider" aria-label="Circuit time in seconds" tabindex="0" aria-valuemin="0" aria-valuemax="86400"><div id="belt"></div><div id="ticks"></div></div>
 <div id="lapJump" role="slider" aria-label="Jump to station" tabindex="0" aria-valuemin="1"><div id="lapLabels"></div><div id="jumpPreview" hidden></div></div>
 </div><main id="work"></main>`
 draw();bindSwipe($('work'));bindTracker();stayAwake()
@@ -888,9 +992,38 @@ function scrubTo(target){
 function beginRoute(e){
  drag={route:true,n:slot(),x:e.clientX,dx:0,id:e.pointerId,start:e.timeStamp}
 }
+// Preview and release must agree, including a swipe back past the current station.
+function routeSteps(dx){
+ const width=cycleSeconds*scale(),distance=Math.abs(dx)
+ return distance<Math.min(34,width*.28)?0:-Math.sign(dx)*Math.max(1,Math.round(distance/width))
+}
+function routeDestination(n,d){
+ const route=circuit(),active=route.indexOf(at(n)),step=Math.sign(d)
+ let index=route.indexOf(at(n+1)),delta=d
+ for(let i=0;i<Math.abs(d);i++){
+  index=mod(index+step,route.length)
+  if(index===active){
+   index=mod(index+step,route.length)
+   delta+=step
+  }
+ }
+ return {index,delta,id:route[index]}
+}
+function highlightNext(n,steps=0){
+ const strip=$('lapLabels')
+ const id=routeDestination(n,steps).id
+ strip.querySelector('.nextStation')?.classList.remove('nextStation')
+ if(id===at(n))return
+ const col=trackerOrder().indexOf(id)
+ // Revisited machines may have no empty cell until the new visit begins.
+ const cells=Array.from(strip.children,row=>row.children[col])
+ const cell=cells.find(el=>!el.className)||cells.at(-1)
+ cell?.classList.add('nextStation')
+}
 function moveRoute(e){
  if(!drag?.route||drag.id!==e.pointerId)return
  drag.dx=clamp(e.clientX-drag.x,-3*cycleSeconds*scale(),3*cycleSeconds*scale())
+ highlightNext(drag.n,routeSteps(drag.dx))
  let strip=$('future')
  if(strip)strip.style.transform='translateX('+drag.dx+'px)'
 }
@@ -899,27 +1032,16 @@ function finishDrag(e,cancel){
  let g=drag;drag=null
  if(!g.route){save();draw();return}
  if(g.n!==slot()||!live()){belt();return}
- let step=cycleSeconds*scale(),amount=Math.abs(g.dx)
- let d=cancel||amount<Math.min(34,step*.28)?0:-Math.sign(g.dx)*Math.max(1,Math.round(amount/step))
+ const d=cancel?0:routeSteps(g.dx)
+ if(!d)highlightNext(g.n)
  commitRoute(d,g.dx)
 }
 function commitRoute(d,dx){
- const index=circuit().indexOf(at(slot()+1))
  if(d){
   const now=slot()
   const previewKey=view!=null&&view>now?current(view):null
-  // The current station is already pinned to the left of the editable queue.
-  const active=circuit().indexOf(at(now))
-  const step=Math.sign(d)
-  let destination=index,delta=d
-  for(let i=0;i<Math.abs(d);i++){
-   destination=mod(destination+step)
-   if(destination===active){
-    destination=mod(destination+step)
-    delta+=step
-   }
-  }
-  routeNext(destination,delta===d?d:0)
+  const {index,delta}=routeDestination(now,d)
+  routeNext(index,delta===d?d:0)
   if(previewKey!==null){
    // A timeline edit changes interval numbers. Follow the machine across lap boundaries.
    view=null
@@ -1024,6 +1146,12 @@ function bikeSmile(id){
 }
 // The timer owns the interval. Preparing the next machine only changes the page.
 let advanceTimer=0
+// A tap meant for the old page can land just after the clock turns it.
+let autoDraw=false,shownSlot=null,tapGuard=0
+function autoPage(...args){
+ autoDraw=true
+ try{draw(...args)}finally{autoDraw=false}
+}
 function livePage(){
  const n=slot()
  if(!upNext())return n
@@ -1040,7 +1168,7 @@ function scheduleAdvance(n){
   if(run.sets[n]!==r||r.value==null||!r.rating)return
   run.preparedFor=n+1
   save()
-  draw('both')
+  autoPage('both')
  },delay)
 }
 function skipStation(i){
@@ -1077,7 +1205,7 @@ if(isRep(k)||type==='breaks'){
  const countButton=v=>{
   const chosen=selected===v
   const label=breaks&&v===5?'5+':escapeText(v)
-  const action=chosen?'clearCount()':'record('+JSON.stringify(v)+')'
+  const action=chosen?'clearCount('+i+')':'record('+JSON.stringify(v)+','+i+')'
   const state=chosen?(breaks?'on':'on '+repColorClass(v,goal)):''
   return btn(escapeText(action),label,state,'aria-pressed="'+chosen+'"')
  }
@@ -1124,6 +1252,9 @@ if(view!=null&&(lastSlot!==n||lastPhase!==(t>=workSeconds)&&run.preparedFor!==n+
 const root=$('work'),sel='.stationPage',old=part&&root.firstElementChild
 $('workNav').querySelector('.finishWorkout').hidden=readyOnly()||live()||view!=null
 root.innerHTML=panels()
+const shown=displayedSlot()
+if(autoDraw&&shown!==shownSlot)tapGuard=performance.now()+600
+shownSlot=shown
 $('backLive').hidden=view==null
 
 scheduleAdvance(n)
@@ -1153,7 +1284,7 @@ function bindSwipe(root){
 let g=null,blockUntil=0
 root.ondragstart=e=>e.preventDefault()
 
-root.addEventListener?.('click',e=>{if(performance.now()<blockUntil&&e.detail){e.preventDefault();e.stopImmediatePropagation()}},true)
+root.addEventListener?.('click',e=>{if(performance.now()<Math.max(blockUntil,tapGuard)&&e.detail){e.preventDefault();e.stopImmediatePropagation()}},true)
 root.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||drag||e.target?.closest?.('input'))return
  // A press released outside the page before capture may have left a pending gesture.
@@ -1255,8 +1386,8 @@ if(run.skips)delete run.skips[n];let k=current(n),p=pref(k),r=run.sets[n],target
 run.sets[n]={n,key:k,lap:lapAt(n),value,...(types[idOf(k)]==='distance'?{distanceTarget:r?.distanceTarget??bikeGoal(db.unit)}:{}),...(types[idOf(k)]==='breaks'&&value===5?{fivePlus:true}:{}),load:r?r.load:loadFor(k),target,unit:r?.unit??db.unit,manual:!!r?.manual,rating:r?.manual?r.rating:isRep(k)?repEffort(value,target):null}
 save();if(render)draw()
 }
-function rateIt(v){
- const n=displayedSlot(),k=current(n)
+function rateIt(v,n=displayedSlot()){
+ const k=current(n)
  if(types[idOf(k)]==='bike')return
  let r=keepSet(n,k)
  const shown=resultAt(n)
@@ -1268,8 +1399,8 @@ function rateIt(v){
  if(target?.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   target.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.7,.25,1)'})
 }
-function clearCount(){
- const r=run.sets[displayedSlot()]
+function clearCount(n=displayedSlot()){
+ const r=run.sets[n]
  if(!r)return
  r.value=null
  r.visited=true
@@ -1326,6 +1457,7 @@ function adjustedPin(k,pin,d){
  return clamp(pin+d*pref(k).step,1,max&&pin<=max?max:999)
 }
 function effortDelta(v){return v==='Easy'?1:v==='Hard'?-1:0}
+const autoLabel=r=>r.autofilled?' (auto)':''
 function effortLabel(v,separator="<br>"){
  return v==='Good'?v:'<span>Too'+separator+v.toLowerCase()+'</span>'
 }
@@ -1356,7 +1488,7 @@ function effortButtons(k,n){
    label='<span class="effortTarget"><svg class="effortArrow" aria-hidden="true" viewBox="0 0 24 24"><path transform="rotate('+(-45*direction)+' 12 12)" d="M3 12H21M14 5L21 12L14 19"/></svg>'+value+'</span>'
    attrs+=' aria-label="Too '+v.toLowerCase()+', next workout '+value+'"'
   }
-  return btn("rateIt('"+v+"')",label,(v==='Hard'?'hard ':'')+(selected?'on':''),attrs)
+  return btn("rateIt('"+v+"',"+n+")",label,(v==='Hard'?'hard ':'')+(selected?'on':''),attrs)
  }).join('')
 }
 function refreshEffort(field,n){
@@ -1378,6 +1510,8 @@ function toggleClock(){
   run.ready=false
   run.date=Date.now()
   stayAwake()
+  // Ask the browser not to clear workout history. It may decline.
+  if(!demoMode)navigator.storage?.persist?.().catch(()=>{})
  }
  if(live()){
   run.t=elapsed()
@@ -1431,6 +1565,7 @@ function renderLap(n){
  strip.style.setProperty('--row-gap',gap+'px')
  strip.setAttribute('aria-label',stationName(current(n))+', visit '+counts[columns.get(id)])
  strip.innerHTML=visible.map(row=>'<div>'+row.map(tone=>'<i class="'+tone+'"></i>').join('')+'</div>').join('')
+ highlightNext(n,drag?.route&&drag.n===n?routeSteps(drag.dx):0)
  const zone=$('lapJump')
  zone.setAttribute('aria-valuemax',size)
  if(drag?.tracker){
@@ -1470,7 +1605,7 @@ function belt(){
  $('track').setAttribute('aria-valuetext',live()?title(current(n+1)):duration(time))
 }
 
-function heightAt(phase){let u=(phase%1+1)%1;return 41-34*(1-Math.cos(Math.PI*(u<.375?u/.375:(1-u)/.625)))/2}
+function heightAt(phase){return 41-34*repHeight(phase)}
 function clock(){
 workoutSound.sync()
 let e=elapsed(),t=e%cycleSeconds,n=Math.floor(e/cycleSeconds),tr=t>=workSeconds
@@ -1480,10 +1615,10 @@ if(holding()){
  e=time
  t=time%cycleSeconds
  tr=t>=workSeconds
- if(n!==lastSlot){draw();return}
+ if(n!==lastSlot){autoPage();return}
  if(bandSlot!==Math.floor(time/cycleSeconds)||bandRest!==tr)belt()
 }else if(n!==lastSlot||tr!==lastPhase){
- draw(motionFor(lastSlot,lastPhase,n,tr));return
+ autoPage(motionFor(lastSlot,lastPhase,n,tr));return
 }
 let s=scale(),k=current(n),reps=run.sets[n]?.target??pref(k).target
 $('belt').style.transform='translate3d('+(-(cycleSeconds+t)*s)+'px,0,0)'
@@ -1494,7 +1629,7 @@ $('counter').textContent=String(Math.ceil(remaining)).padStart(2,'0')
 $('pause').style.setProperty('--remaining',remaining/(tr?transitionSeconds:workSeconds)+'turn')
 let wave=live()&&!tr&&isRep(k)&&view==null&&livePage()===n
 $('wave').style.display=wave?'block':'none'
-let phase=t*reps/workSeconds
+let phase=workoutSound.waveTime(t)*reps/workSeconds
 
 if(wave){let d='';for(let x=0;x<=200;x+=2)d+=(x?'L':'M')+x+' '+heightAt(phase+(x-100)/106).toFixed(2);$('curve').setAttribute('d',d);$('dot').setAttribute('cy',heightAt(phase)*100/48+'%')}
 }
@@ -1563,7 +1698,7 @@ for(let r of sets){let k=r.key;if(seen.has(k))continue;seen.add(k)
  else if(target.unit==='reps')pref(k).target=target.to
  else (db.bikeTargets??={})[target.unit]=target.to
 }
-db.sessions.push({date:run.date,seconds:Math.floor(elapsed()+(run.rewound||0)),skips:run.skips||{},bypasses:run.bypasses||[],sets});run=db.active=null;save();home();notice(persistent?'Workout saved on this device':'Saved in memory only')
+db.sessions.push({date:run.date,seconds:Math.floor(elapsed()+(run.rewound||0)),skips:run.skips||{},bypasses:run.bypasses||[],sets});run=db.active=null;if(!save())return;home();notice(persistent?'Workout saved on this device':'Saved in memory only')
 }
 function describe(r){
 let id=idOf(r.key),v=r.value
@@ -1589,7 +1724,7 @@ function plot(lap){
  const laps=[...new Set(all.map(r=>r.lap??1))].sort((a,b)=>a-b)
  lap=lap??laps[0]
  const tabs=laps.map(j=>btn('plot('+j+')','Lap '+j,j===lap?'on':'soft','aria-pressed="'+(j===lap)+'"')).join('')
- const sets=all.filter(r=>(r.lap??1)===lap).reverse().map(r=>'<div class="item"><small>'+dateText(r.date)+'</small><div class="fill"><b>'+describe(r)+'</b>'+(isRep(k)?'<small>Target '+r.target+'</small>':r.distanceTarget?'<small>Target '+r.distanceTarget+' '+r.unit+'</small>':'')+'</div><small>'+(r.rating||'')+'</small></div>').join('')
+ const sets=all.filter(r=>(r.lap??1)===lap).reverse().map(r=>'<div class="item"><small>'+dateText(r.date)+'</small><div class="fill"><b>'+describe(r)+'</b>'+(isRep(k)?'<small>Target '+r.target+'</small>':r.distanceTarget?'<small>Target '+r.distanceTarget+' '+r.unit+'</small>':'')+'</div><small>'+(r.rating||'')+autoLabel(r)+'</small></div>').join('')
  $('plots').innerHTML=(laps.length>1?'<div class="lapTabs">'+tabs+'</div>':'')+lapGraph(k,lap)+'<div>'+sets+'</div>'
  const el=$('plots').querySelector('.plotScroll')
  if(el&&el.clientWidth){
@@ -1602,8 +1737,15 @@ function plot(lap){
   el.scrollLeft=el.scrollWidth
  }
 }
+function saveFile(text,prefix){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+ a.download=prefix+new Date().toISOString().slice(0,10)+'.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
 function downloadData(){
-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,active:null},null,2)],{type:'application/json'}));a.download='circuit-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+saveFile(JSON.stringify({...db,active:null},null,2),'circuit-')
 if(!readyOnly())notice('Export includes finished workouts only')
 }
 function validate(d){
@@ -1628,8 +1770,19 @@ d.active=null;return reconcileStations(d)
 $('upload').onchange=async e=>{
 let file=e.target.files[0];e.target.value='';if(!file)return
 if(!readyOnly())return notice('Finish your workout before importing')
-try{let d=validate(JSON.parse(await file.text()));if(confirm('Replace saved history and settings with '+d.sessions.length+' workouts from this backup?')){db=d;run=null;firstVisit=false;save();home();notice('History imported')}}catch{notice('Could not read this Circuit backup')}
+try{let d=validate(JSON.parse(await file.text()));if(confirm('Replace saved history and settings with '+d.sessions.length+' workouts from this backup?')){db=d;run=null;firstVisit=false;if(!save())return;home();notice('History imported')}}catch{notice('Could not read this Circuit backup')}
 }
-home()
-if(['?settings','?sound'].includes(location.search))workoutSound.panel()
-else if(firstVisit)showHome()
+if(recovery)showRecovery(recovery.raw)
+else try{
+ home()
+ if(['?settings','?sound'].includes(location.search))workoutSound.panel()
+ else if(firstVisit)showHome()
+}catch(error){
+ console.error(error)
+ showRecovery(loadedRaw)
+}
+// Keep the app on the phone for launches without a signal. Local development
+// uses plain HTTP and always loads the files being edited.
+if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>{
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline copy unavailable',error))
+})

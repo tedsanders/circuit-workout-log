@@ -1,17 +1,30 @@
+// The lift occupies three eighths of a rep. Both the wave and audio use this peak.
+const repPeak=3/8
+function repHeight(phase){
+ const u=(phase%1+1)%1
+ const x=u<repPeak?u/repPeak:(1-u)/(1-repPeak)
+ return (1-Math.cos(Math.PI*x))/2
+}
 const workoutSound=(()=>{
  const profiles=[
-  ['Wood','One soft tap per rep'],
+  ['Wood','One soft tap at the peak'],
   ['Two tones','High to lift, low to return'],
   ['Swell','A soft rise and fall through each rep']
  ]
  const speaker='M3 9H7L12 5V19L7 15H3Z'
  const audible=speaker+' M16 9Q19 12 16 15M19 6Q25 12 19 18'
- const options={mode:0,voice:true,pace:true,version:2}
+ const modes=[
+  ['track','Track','Plays with the screen locked. May interrupt other audio.'],
+  ['mix','Mix','Listen alongside other audio. Keep the app open.'],
+  ['disabled','Disabled','Hide the speaker button during workouts.']
+ ]
+ const options={playback:'track',mode:0,voice:true,pace:true,version:2}
  try{
   const saved=JSON.parse(localStorage.getItem('circuit.sound.v1'))
   if(saved){
+   if(modes.some(([key])=>key===saved.playback))options.playback=saved.playback
    options.voice=saved.voice??true
-   options.pace=saved.pace??true
+   options.pace=!options.voice||(saved.pace??true)
    if(saved.version===options.version&&profiles[saved.mode])options.mode=saved.mode
   }
  }catch{}
@@ -19,19 +32,20 @@ const workoutSound=(()=>{
  function storeOptions(){
   try{localStorage.setItem('circuit.sound.v1',JSON.stringify(options))}catch{}
  }
- const modes=['Track','Mix','Cues']
- let mode=0,context=null,sample=null
+ let sample=null
  function button(){
-  icons.sound=audible
-  return '<div id="soundModes" role="group" aria-label="Workout audio">'+modes.map((name,i)=>
-   btn('workoutSound.select('+i+')',icon('sound',17)+name,'soundMode','aria-pressed="'+(enabled&&mode===i)+'"')
-  ).join('')+'</div>'
+  icons.sound=enabled?audible:speaker+' M16 10L21 15M21 10L16 15'
+  return btn('workoutSound.toggle()',icon('sound',22),'ico','id="soundToggle" aria-label="'+(enabled?'Mute':'Play')+' workout sound"'+(options.playback==='disabled'?' hidden':''))
  }
- function select(i){
-  if(enabled&&mode===i)return toggle(false)
-  release()
-  mode=i
-  toggle(true)
+ function select(value){
+  if(value===options.playback)return
+  const resume=enabled&&value!=='disabled'
+  toggle(false)
+  options.playback=value
+  storeOptions()
+  if(resume)toggle(true)
+  else refreshButton()
+  panel()
  }
  function audioSession(type){
   try{
@@ -57,16 +71,15 @@ const workoutSound=(()=>{
    }
   }
   if(mode===0)tap(0,510,.045,.32,true)
-  if(mode===1){tap(0,660,.078,.21);tap(seconds*.375,440,.095,.18)}
+  if(mode===1){tap(0,660,.078,.21);tap(seconds*repPeak,440,.095,.18)}
   if(mode===2){
    let phase=0
    for(let i=0;i<out.length;i++){
-    const u=i/out.length,x=u<.375?u/.375:(1-u)/.625
-    const y=.5-.5*Math.cos(Math.PI*x)
+    const y=repHeight(i/out.length)
     phase+=2*Math.PI*(310+130*y)/rate
     out[i]=.105*Math.sqrt(y)*(Math.sin(phase)+.13*Math.sin(2*phase))
    }
-   tap(0,520,.06,.14)
+   tap(seconds*repPeak,520,.06,.14)
   }
   return out
  }
@@ -123,6 +136,16 @@ const workoutSound=(()=>{
   }
   return rhythms.get(key)
  }
+ function beatTime(j,mode,reps){
+  return (j+(mode===0?repPeak:0))*workSeconds/reps
+ }
+ function addBeats(pcm,mode,reps){
+  for(let j=0;j<reps;j++){
+   const start=Math.round(beatTime(j,mode,reps)*rate)
+   if(start>=pcm.length)break
+   mix(pcm,start,rhythm(mode,reps))
+  }
+ }
  function mix(out,start,pcm){
   for(let i=0;i<pcm.length&&start+i<out.length;i++){
    out[start+i]=Math.max(-32768,Math.min(32767,out[start+i]+pcm[i]))
@@ -143,7 +166,7 @@ const workoutSound=(()=>{
   const key=reps?mode+'/'+reps:'silent'
   if(!beds.has(key)){
    const pcm=new Int16Array(rate*workSeconds)
-   for(let j=0;j<reps;j++)mix(pcm,Math.round(j*pcm.length/reps),rhythm(mode,reps))
+   addBeats(pcm,mode,reps)
    if(beds.size>=6)beds.delete(beds.keys().next().value)
    beds.set(key,new Blob([pcm]))
   }
@@ -157,8 +180,7 @@ const workoutSound=(()=>{
    const base=bed(mode,reps)
    if(words.length&&(i===0&&intro||!reps)){
     const head=new Int16Array(6*rate)
-    if(reps)mix(head,0,rhythm(mode,reps))
-    if(reps)for(let j=1;j*workSeconds/reps<6;j++)mix(head,Math.round(j*workSeconds*rate/reps),rhythm(mode,reps))
+    addBeats(head,mode,reps)
     speak(head,.08,i===0&&intro?words:['Go'])
     parts.push(head,base.slice(head.byteLength))
    }else parts.push(base)
@@ -170,53 +192,6 @@ const workoutSound=(()=>{
   }
   return new Blob(parts,{type:'audio/wav'})
  }
- // Foreground mode schedules individual samples against the gym clock.
- // Discard missed beats on wake instead of playing a backlog.
- const sources=new Set()
- let through=-1
- function stopCues(){
-  through=-1
-  for(const source of sources)source.stop()
-  sources.clear()
- }
- function cue(pcm,delay=0){
-  const buffer=context.createBuffer(1,pcm.length,rate)
-  buffer.copyToChannel(Float32Array.from(pcm,v=>v/32768),0)
-  const source=context.createBufferSource()
-  source.buffer=buffer
-  source.connect(context.destination)
-  sources.add(source)
-  source.onended=()=>sources.delete(source)
-  source.start(context.currentTime+Math.max(0,delay))
- }
- function schedule(t){
-  if(document.hidden||context.state!=='running')return
-  const first=Math.max(t-.12,through),end=t+.12
-  if(end<=first)return
-  for(let n=Math.max(0,Math.floor(first/cycleSeconds));n<=Math.floor(end/cycleSeconds);n++){
-   const start=n*cycleSeconds
-   const [,words,reps,tone]=JSON.parse(plan(n))
-   function event(offset,make){
-    const at=start+offset
-    if(at>=first&&at<end)cue(make(),at-t)
-   }
-   function announce(words){
-    const pcm=new Int16Array(rate*7)
-    speak(pcm,0,words)
-    return pcm
-   }
-   if(words.length&&(n===0||!reps))event(.08,()=>announce(n===0?words:['Go']))
-   for(let j=0;j<reps;j++)event(j*workSeconds/reps,()=>rhythm(tone,reps))
-   if(options.voice)event(workSeconds+.15,()=>announce(['Next up',...JSON.parse(plan(n+1))[1]]))
-   else if(options.pace)event(workSeconds,()=>rhythm(0,40).subarray(0,rate/3))
-  }
-  through=end
- }
- document.addEventListener('visibilitychange',()=>{
-  if(!context)return
-  stopCues()
-  if(!document.hidden)context.resume().catch(()=>{})
- })
  function stopSample(){
   if(!sample)return
   sample.pause()
@@ -225,9 +200,6 @@ const workoutSound=(()=>{
  }
  function release(){
   stopSample()
-  stopCues()
-  context?.close().catch(()=>{})
-  context=null
   audioSession("auto")
   if(!player)return
   const old=player
@@ -241,9 +213,9 @@ const workoutSound=(()=>{
  }
  function mediaControls(on){
   const session=navigator.mediaSession
-  if(!session||mode!==0)return
+  if(!session||options.playback!=='track')return
   try{
-   session.metadata=on&&window.MediaMetadata?new MediaMetadata({title:'Circuit workout',artist:'Circuit'}):null
+   session.metadata=on&&window.MediaMetadata?new MediaMetadata({title:'Circuit Gym Log',artist:'Circuit'}):null
    session.setActionHandler('pause',on?()=>toggle(false):null)
    session.setActionHandler('play',null)
    session.setActionHandler('seekto',on?e=>{
@@ -256,7 +228,7 @@ const workoutSound=(()=>{
   release()
   save()
   refreshButton()
-  status('Audio stopped. Tap a sound mode to retry.')
+  status('Audio stopped. Tap the speaker to retry.')
  }
  function createPlayer(){
   const audio=player=new Audio()
@@ -266,17 +238,11 @@ const workoutSound=(()=>{
   audio.onpause=()=>{
    if(player===audio&&audio.paused&&live()&&!audio.ended)failed()
   }
-  if(mode===0)mediaControls(true)
+  if(options.playback==='track')mediaControls(true)
  }
  function transport(t,seek=true){
   if(!enabled)return
   stopSample()
-  if(mode===2){
-   dirty=false
-   if(seek||!live())stopCues()
-   if(live())schedule(t)
-   return
-  }
   if(!live()){
    player?.pause()
    return
@@ -304,38 +270,35 @@ const workoutSound=(()=>{
    player.play().catch(e=>{if(track===request&&live()&&e.name!=='AbortError')failed()})
   }
  }
+ // Follow the media position for the animation only, never for station advancement.
+ function waveTime(t){
+  if(!track||!player||player.paused||player.seeking||player.readyState<2)return t
+  const offset=player.currentTime%cycleSeconds
+  return Math.abs(offset-t)<=.35?offset:t
+ }
  function sync(){
   if(!enabled||!live())return
   const t=elapsed()
   if(dirty)transport(t,false)
-  if(mode===2){schedule(t);return}
   if(!track||player.paused||player.seeking||player.readyState<2)return
   const pos=(t-track.base)%track.duration
   const drift=Math.abs(player.currentTime-pos)
   if(Math.min(drift,track.duration-drift)>.35)player.currentTime=pos
  }
  function refreshButton(){
-  if($('soundModes'))$('soundModes').outerHTML=button()
-  if(modal.open&&$('soundMaster'))panel()
+  if($('soundToggle'))$('soundToggle').outerHTML=button()
+ }
+ function requestSession(){
+  const mix=options.playback==='mix'
+  if(!audioSession(mix?'ambient':'playback')&&mix)notice('Mix may interrupt other audio on this browser.')
  }
  function toggle(on=!enabled){
   stopPreview()
-  enabled=on
-  if(!on){release();refreshButton();return}
-  if(!options.voice&&!options.pace)options.pace=true
-  const supported=audioSession(mode===0?'playback':'ambient')
-  if(mode===1&&!supported)notice('Ambient mode unavailable. Mix may interrupt other audio.')
-  const tap=rhythm(0,40).slice(0,rate/3)
-  if(mode===2){
-   try{
-    const ctx=context=new AudioContext()
-    ctx.resume().then(()=>{
-     if(context!==ctx)return
-     if(live())schedule(elapsed())
-     else cue(tap)
-    }).catch(()=>{if(context===ctx)failed()})
-   }catch{failed();return}
-  }else if(!live()){
+  enabled=on&&options.playback!=='disabled'
+  if(!enabled){release();refreshButton();return}
+  requestSession()
+  if(!live()){
+   const tap=rhythm(0,40).slice(0,rate/3)
    const url=URL.createObjectURL(new Blob([wavHeader(tap.length),tap],{type:'audio/wav'}))
    const chime=sample=new Audio(url)
    chime.onended=()=>{if(sample===chime)stopSample()}
@@ -347,7 +310,6 @@ const workoutSound=(()=>{
  function configure(key,value){
   options[key]=value
   storeOptions()
-  if(!options.voice&&!options.pace){toggle(false);return}
   stopPreview();dirty=true;sync();panel()
  }
  function example(mode){
@@ -363,6 +325,7 @@ const workoutSound=(()=>{
   preview=null
   cancelAnimationFrame(frame)
   audio.pause();URL.revokeObjectURL(url)
+  if(!enabled)audioSession('auto')
   button.innerHTML=icon('play',18)
   button.setAttribute('aria-label',button.dataset.label)
   button.closest('.cueRow').style.removeProperty('--played')
@@ -373,6 +336,7 @@ const workoutSound=(()=>{
   stopPreview()
   if(same)return
   if(live()){status('Pause the workout to compare sounds.');return}
+  requestSession()
   const {url,lead}=example(mode),audio=new Audio(url)
   preview={audio,url,button}
   button.innerHTML=icon('pause',18)
@@ -382,7 +346,7 @@ const workoutSound=(()=>{
    if(preview?.audio!==audio)return
    const t=audio.currentTime-lead
    row.style.setProperty('--played',100*audio.currentTime/(lead+60)+'%')
-   const label=t<0?'Mid row · Pin 8':'Rep '+Math.min(15,1+Math.floor(t/4))+' of 15'
+   const label=t<0?'Mid row - Pin 8':'Rep '+Math.min(15,1+Math.floor(t/4))+' of 15'
    if($('soundStatus').textContent!==label)status(label)
    frame=requestAnimationFrame(progress)
   }
@@ -392,17 +356,21 @@ const workoutSound=(()=>{
  }
  function panel(){
   stopPreview()
-  const check=(id,name,on,action)=>'<label class="soundCheck">'+name+'<input type="checkbox" id="'+id+'" '+(on?'checked':'')+' onchange="workoutSound.'+action+'"></label>'
+  const check=(id,name,on,action)=>'<label class="soundCheck">'+name+'<input type="checkbox" id="'+id+'" '+(on?'checked'+(options.voice&&options.pace?'':' disabled'):'')+' onchange="workoutSound.'+action+'"></label>'
   const rows=profiles.map(([name,hint],i)=>{
    const label='Preview '+name
    return '<div class="cueRow"><label><input type="radio" name="cue" '+(options.mode===i?'checked':'')+' onchange="workoutSound.configure(\'mode\','+i+')"><span>'+name+'<small>'+hint+'</small></span></label>'+btn('workoutSound.play('+i+',this)',icon('play',18),'playCue','data-label="'+label+'" aria-label="'+label+'"')+'</div>'
   }).join('')
-  show('Settings','<h3>Workout sound</h3><div class="soundGroup">'+check('soundMaster','Sound this workout',enabled,'toggle(this.checked)')+
+  const choices=modes.map(([key,name,hint])=>
+   '<div class="cueRow"><label><input type="radio" name="playback" value="'+key+'" '+(options.playback===key?'checked':'')+' onchange="workoutSound.select(this.value)"><span>'+name+'<small>'+hint+'</small></span></label></div>'
+  ).join('')
+  const details=options.playback==='disabled'?'':'<div class="soundGroup">'+
    check('voiceCue','Station & setting',options.voice,"configure('voice',this.checked)")+
    check('paceCue','Rep rhythm',options.pace,"configure('pace',this.checked)")+'</div>'+
-   '<h3>Compare rhythms</h3><small>Mid row · Pin 8 · 15 reps per minute</small><div class="soundGroup">'+rows+
-   '</div><div id="soundStatus" role="status"></div><small>Start playback before locking your phone. Track and Mix repeat each lap. Cues works best with the screen on.</small>','soundPanel')
+   (options.pace?'<h3>Compare rhythms</h3><small>Mid row &middot; Pin 8 &middot; 15 reps per minute</small><div class="soundGroup">'+rows+'</div>':'')+
+   '<div id="soundStatus" role="status"></div>'
+  show('Sound settings','<div class="soundGroup">'+choices+'</div>'+details,'soundPanel')
  }
  function reset(){enabled=false;release();stopPreview()}
- return {select,transport,changed(){dirty=true},button,panel,configure,toggle,sync,reset,stopPreview}
+ return {waveTime,play,select,transport,changed(){dirty=true},button,panel,configure,toggle,sync,reset,stopPreview}
 })()
