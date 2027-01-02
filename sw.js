@@ -7,18 +7,18 @@ const files={
  'index.html':'fc06b91ad518bd18',
  'demo.html':'26c383d5d087386c',
  'app.webmanifest':'4a54e4ad018405e9',
- 'styles.css':'fa2072526b7c7eba',
+ 'styles.css':'b139b53d5347c367',
  'grouped.css':'6846f04ab6567112',
  'photos.js':'eb8e6483ab53d8b3',
  'voice.js':'c5813801047441ee',
- 'sound.js':'195f2dc11c41906f',
- 'app.js':'308de5ad8a1d0454',
+ 'sound.js':'2cf2d414d2c8477c',
+ 'app.js':'f65f8cfbcd16bd5f',
  'icon-32.png':'f50041397f9f96b9',
  'icon-180.png':'a715b785bbc72b4e',
  'icon-192.png':'da7a411e284be1bf',
  'icon-512.png':'882554d422e0696f'
 }
-const version='44c4f1bfb975956b'
+const version='107de1cc1a4d363b'
 const prefix='circuit-gym-log-',cacheName=prefix+version
 const address=name=>new URL(name,self.registration.scope).href
 

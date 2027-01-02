@@ -1,6 +1,6 @@
 # Circuit Gym Log
 
-A mobile workout log for a 22-station circuit with 60 seconds of exercise and 20 seconds to change stations.
+A mobile workout log for a 22-station circuit with 60 seconds of exercise and 21 seconds to change stations by default. Adjust Cycle length on the home menu even during a workout. Work stays at 60 seconds.
 
 Open [index.html](index.html) in a browser. The timer starts paused. Pick a station, then press play at the gym's start bell. Swipe between stations to review sets. Drag the timeline to change upcoming stations while running or to adjust the clock while paused.
 
@@ -8,13 +8,13 @@ Open [index.html](index.html) in a browser. The timer starts paused. Pick a stat
 
 ## Workout sound
 
-Choose a sound mode in Settings. Each workout starts muted. Tap the speaker beside Play to turn sound on or off independently of the workout clock. Pausing audio from the lock screen also mutes the track.
+Choose a mode in Sound settings. The next machine and setting are announced at the start of the transition. Each workout starts muted. Tap the speaker beside Play to turn sound on or off independently of the workout clock. Pausing audio from the lock screen also mutes the track.
 
 - Track loops announcements and beats, including with the screen locked. It may interrupt other audio.
 - Mix requests ambient playback alongside other apps. Keep the workout visible. Unsupported browsers may interrupt other audio.
 - Disabled hides the speaker and turns off workout audio.
 
-For a quick check, start a podcast, open the demo, select a mode, tap the speaker and press Play. Listen for the next announcement after 60 seconds and the next station after another 20 seconds. To get there sooner, drag the timeline before pressing Play. Repeat with the screen locked.
+For a quick check, start a podcast, open the demo, select a mode, tap the speaker and press Play. Listen for the next announcement after 60 seconds and the next station after another 21 seconds. To get there sooner, drag the timeline before pressing Play. Repeat with the screen locked.
 
 The site ships with the spoken prompts in `voice.js`. After adding or renaming a station, run `./make-voice.ps1` on Windows with Microsoft Zira Desktop installed to regenerate them.
 

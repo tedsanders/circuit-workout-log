@@ -172,21 +172,20 @@ const workoutSound=(()=>{
   }
   return beds.get(key)
  }
- function render(plans,intro){
+ function render(plans){
   const parts=[wavHeader(plans.length*cycleSeconds*rate)]
   const rows=plans.map(s=>JSON.parse(s))
   for(let i=0;i<rows.length;i++){
    const [,words,reps,mode]=rows[i]
    const base=bed(mode,reps)
-   if(words.length&&(i===0&&intro||!reps)){
+   if(words.length&&!reps){
     const head=new Int16Array(6*rate)
-    addBeats(head,mode,reps)
-    speak(head,.08,i===0&&intro?words:['Go'])
+    speak(head,.08,['Go'])
     parts.push(head,base.slice(head.byteLength))
    }else parts.push(base)
    const rest=new Int16Array(rate*transitionSeconds)
    const next=rows[(i+1)%rows.length][1]
-   if(next.length)speak(rest,.15,['Next up',...next])
+   if(next.length)speak(rest,0,['Next up',...next])
    else if(options.pace)mix(rest,0,rhythm(0,40).subarray(0,rate/3))
    parts.push(rest)
   }
@@ -250,15 +249,15 @@ const workoutSound=(()=>{
   dirty=false
   const n=Math.floor(t/cycleSeconds),size=circuit().length
   const offset=track?Math.floor((t-track.base)/cycleSeconds):0
-  const rebuild=!track||offset<0||offset>=size||size!==track.plans.length||
+  const rebuild=!track||track.cycle!==cycleSeconds||offset<0||offset>=size||size!==track.plans.length||
    track.plans.some((_,j)=>track.plans[(offset+j)%size]!==plan(n+j))
   if(rebuild){
    const plans=Array.from({length:size},(_,j)=>plan(n+j))
    const base=n*cycleSeconds
-   const url=URL.createObjectURL(render(plans,t-base<.1))
+   const url=URL.createObjectURL(render(plans))
    if(!player)createPlayer()
    const old=track
-   track={url,base,plans,duration:size*cycleSeconds}
+   track={url,base,plans,cycle:cycleSeconds,duration:size*cycleSeconds}
    player.src=url
    if(old)URL.revokeObjectURL(old.url)
   }

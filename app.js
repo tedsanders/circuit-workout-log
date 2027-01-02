@@ -1,5 +1,10 @@
 'use strict'
-const workSeconds=60,transitionSeconds=20,cycleSeconds=workSeconds+transitionSeconds
+const workSeconds=60,defaultCycle=81,minCycle=65,maxCycle=120
+let cycleSeconds=defaultCycle,transitionSeconds=cycleSeconds-workSeconds
+function useCycle(seconds){
+ cycleSeconds=Number.isInteger(seconds)&&seconds>=minCycle&&seconds<=maxCycle?seconds:defaultCycle
+ transitionSeconds=cycleSeconds-workSeconds
+}
 const $=id=>document.getElementById(id), phone=$('phone'),modal=$('modal')
 // Physical order is the order of these rows. IDs are permanent storage keys,
 // independent of position, display name and photo. Never reuse an ID. Move
@@ -49,7 +54,7 @@ const repRange=v=>typeof v==='string'&&/^[<>](?:[1-9]|[12][0-9]|3[0-9]|40)$/.tes
 const plotValue=v=>repRange(v)?Number(v.slice(1))+(v[0]==='>'?1:-1):v
 const escapeText=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const mod=(n,l=circuit().length)=>(n%l+l)%l, clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-const fresh=()=>({version:4,order:stationOrder.slice(),modes:{},prefs:{},sessions:[],active:null,unit:'mi'})
+const fresh=()=>({version:4,cycleSeconds:defaultCycle,order:stationOrder.slice(),modes:{},prefs:{},sessions:[],active:null,unit:'mi'})
 let persistent=true,firstVisit=false
 const demoMode = typeof examples !== 'undefined'
 const storageKey = demoMode ? 'circuit.metro.demo.counts.v4' : 'circuit.metro.v1'
@@ -220,6 +225,15 @@ function prepareData(data){
  const active=data.active
  if(active!=null&&(!Array.isArray(active.anchors)||!active.anchors.length||!active.anchors.every(x=>Number.isInteger(x?.n)&&Number.isInteger(x.index))||!object(active.sets)||!Object.values(active.sets).every(r=>typeof r?.key==='string')||!Number.isFinite(active.t)))throw Error('Invalid workout in progress')
  if(active)active.loads??={}
+ // Existing live workouts used 80 seconds before the setting was introduced.
+ if(active&&data.cycleSeconds==null&&!active.ready){
+  const now=Date.now(),t=active.t+(active.started==null?0:(now-active.started)/1000)
+  active.t=rebaseCycle(t,80,defaultCycle)
+  active.rewound=(active.rewound||0)+t-active.t
+  if(active.started!=null)active.started=now
+  if(active.heldAt!=null)active.heldAt=now-(rebaseCycle(t+(now-active.heldAt)/1000,80,defaultCycle)-active.t)*1000
+ }
+ data.cycleSeconds??=defaultCycle
  migrate(data)
  needsCatalogSave=data.defaultStart!=null||data.order.join(',')!==stationOrder.join(',')||data.sessions.some(s=>s.sets.some(r=>r.stationTitle==null))
  return reconcileStations(data)
@@ -234,6 +248,7 @@ function loadData(){
  }
 }
 let db=loadData(),run=db.active,screen='',view=null,drag=null,lastSlot=-1,lastPhase='',noticeTimer,wake,selected='4:0'
+useCycle(db.cycleSeconds)
 const loadedRaw=knownRaw
 function save(){
  if(!storage.save(db)){adoptStored(true);return false}
@@ -251,6 +266,7 @@ function adoptStored(announce=false){
  catch(error){console.error(error);showRecovery(raw);return}
  knownRaw=raw
  db=next
+ useCycle(db.cycleSeconds)
  run=db.active
  firstVisit=false
  home()
@@ -424,7 +440,13 @@ function closeBox(){
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.open)closeBox()})
 function readyOnly(){return run.ready&&!Object.keys(run.sets).length&&!run.retained?.length}
 function home(){
+ useCycle(db.cycleSeconds)
  view=null;drag=null
+ // Older builds froze the enabled station list until the next workout.
+ if(run?.route&&run.route.every(id=>db.order.includes(id))){
+  applyExclusions(new Set(db.excluded))
+  save()
+ }
  if(!run){workoutSound.reset();wake?.release().catch(()=>{});wake=null}
  if(!run)startBox();else work()
  if(!persistent)notice('Temporary session — storage unavailable')
@@ -433,20 +455,43 @@ function homeLink(symbol,label,action){
  return btn(action,icon(symbol,21)+'<span class="fill">'+label+'</span>','item')
 }
 icons.history='M3 10A9 9 0 1 1 4 17M3 4V10H9M12 7V12L16 14'
+icons.timer='M9 2H15M12 2V5M18 7L20 5M12 13L15 10M20 13A8 8 0 1 1 4 13A8 8 0 1 1 20 13'
 icons.stations='M3 4H8V9H3Z M3 15H8V20H3Z M12 6.5H21 M12 17.5H21'
 function showHome(){
  if(view!=null){view=null;draw()}
  const standalone=navigator.standalone||window.matchMedia('(display-mode: standalone)').matches
  const primary=readyOnly()?btn('chooseStart()',icon('grid',21)+'<span>Pick starting station</span>','homeWorkout'):
   btn('closeBox()','<img src="'+stationPhotos[at(livePage())]+'" alt=""><span class="fill">Back to workout<small>'+escapeText(title(current(livePage())))+'</small></span>','homeWorkout')
+ const timing='<div class="item cycleSetting">'+icon('timer')+'<span class="fill">Cycle length</span>'+
+  btn('adjustCycle(-1)','&minus;','','aria-label="Shorten cycle by one second"')+
+  '<output id="cycleValue" aria-live="polite">'+cycleSeconds+' s</output>'+
+  btn('adjustCycle(1)','+','','aria-label="Lengthen cycle by one second"')+'</div>'
  const links=homeLink('stations','Manage stations','manageStations()')+
   homeLink('chart','Progress','progress()')+homeLink('history','History','workoutHistory()')+
-  homeLink('settings','Sound settings','workoutSound.panel()')
+  homeLink('settings','Sound settings','workoutSound.panel()')+timing
  const tools=(standalone?'':homeLink('add','Add to Home Screen','installHelp()'))+
   homeLink('down','Export data','downloadData()')+
   homeLink('up','Import data','importData()')
  show('',primary+
   '<nav>'+links+'</nav><nav class="homeTools">'+tools+'</nav>','homePage')
+}
+// Keep the same station and elapsed seconds within it when the gym interval changes.
+function rebaseCycle(t,from,to){
+ return Math.floor(t/from)*to+Math.min(t%from,to-.001)
+}
+function adjustCycle(delta){
+ const next=clamp(cycleSeconds+delta,minCycle,maxCycle)
+ if(next===cycleSeconds)return
+ const now=Date.now(),t=elapsed(),band=gymTime()
+ syncResults(t)
+ const target=rebaseCycle(t,cycleSeconds,next)
+ if(holding())run.heldAt=now-(rebaseCycle(band,cycleSeconds,next)-target)*1000
+ if(live())run.started=now
+ run.rewound=(run.rewound||0)+t-target
+ run.t=target
+ useCycle(db.cycleSeconds=next)
+ $('cycleValue').textContent=next+' s'
+ save();draw()
 }
 function importData(){
  if(!readyOnly())return notice('Save or discard your workout before importing data')
@@ -598,7 +643,7 @@ function adjustGoal(id,d){
  save();draw()
 }
 function toggleStation(id,input){
- const excluded=new Set(db.excluded),station=at(0),ready=readyOnly()
+ const excluded=new Set(db.excluded)
  const enable=excluded.has(id)
  if(enable)excluded.delete(id)
  else excluded.add(id)
@@ -606,12 +651,51 @@ function toggleStation(id,input){
   if(input)input.checked=true
   return notice('Keep at least one station enabled')
  }
- if(!ready)run.route??=circuit()
- db.excluded=[...excluded]
- if(db.lastStart===id)delete db.lastStart
- if(ready)resetCircuit(excluded.has(station)?circuit()[startIndex()]:station)
+ applyExclusions(excluded)
  save();draw();manageStations(modal.querySelector('.pick').scrollTop)
- if(!ready)notice(enable?'Enabled next workout':'Disabled from next workout')
+}
+function applyExclusions(excluded){
+ const station=at(0),ready=readyOnly()
+ if(!ready)syncResults(elapsed())
+ const n=slot(),active=at(n),oldNext=at(n+1),prior=circuit()
+ if(!ready)for(const row of Object.values(run.sets)){
+  if(row.n<=n)row.lap??=lapAt(row.n)
+ }
+ delete run.route
+ db.excluded=[...excluded]
+ if(excluded.has(db.lastStart))delete db.lastStart
+ if(ready)resetCircuit(excluded.has(station)?circuit()[startIndex()]:station)
+ else {
+  const route=circuit()
+  const successor=id=>route.find(v=>db.order.indexOf(v)>db.order.indexOf(id))??route[0]
+  const replacing=!route.includes(active)
+  // During a transition the successor belongs to the next slot, not this one.
+  let index=route.indexOf(active)
+  if(replacing)index=mod(route.indexOf(successor(active))-Number(upNext()))
+  // Remap by permanent ID. Completed sets keep their original station and lap.
+  const past=run.anchors.filter(a=>a.n<=n)
+  for(const a of past){
+   const machine=prior[a.index]
+   a.index=route.indexOf(route.includes(machine)?machine:successor(machine))
+  }
+  const here=past.find(a=>a.n===n)
+  if(here)here.index=index
+  else past.push({n,index})
+  const override=run.anchors.find(a=>a.n===n+1)
+  if(!replacing&&override&&route.includes(oldNext))past.push({...override,index:route.indexOf(oldNext)})
+  run.anchors=past
+  if(replacing){
+   commitDraft()
+   if(upNext())run.preparedFor=n+1
+   run.autoNext=n+1
+  }
+  for(const row of Object.values(run.sets)){
+   if(row.n<n||idOf(row.key)===at(row.n))continue
+   if(row.value!=null)(run.retained??=[]).push(row)
+   delete run.sets[row.n]
+  }
+  view=null
+ }
 }
 function resetCircuit(station){
  delete run.route
@@ -705,7 +789,9 @@ function loggedSets(){
 }
 function adjacent(d){
  const shown=livePage()
- const next=(view??shown)+d
+ let next=(view??shown)+d
+ // Before the first recorded interval, browse the previous machine around the loop.
+ if(slot()===0&&circuit().length>1)next=mod(next)
  return next===shown?null:next
 }
 function viewPage(target,d=1,offset=0){
@@ -939,7 +1025,8 @@ function jumpFromTracker(id){
   const shown=displayedSlot(),size=circuit().length
   for(let distance=0;distance<=size;distance++){
    for(const target of [n+distance,n-distance]){
-    if(target<0||at(target)!==id)continue
+    // Completed intervals keep their original machine when the route changes.
+    if(target<0||idOf(current(target))!==id)continue
     closeBox()
     viewPage(target===livePage()?null:target,target<shown?-1:1)
     return
@@ -1001,7 +1088,7 @@ function bindTracker(){
  zone.onkeydown=e=>{
   if(drag||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
   e.preventDefault()
-  const route=circuit(),i=route.indexOf(at(displayedSlot()))
+  const route=circuit(),i=route.indexOf(idOf(current(displayedSlot())))
   jumpFromTracker(route[e.key==='Home'?0:e.key==='End'?route.length-1:mod(i+(e.key==='ArrowRight'?1:-1))])
  }
 }
@@ -1038,21 +1125,9 @@ function routeDestination(n,d){
  }
  return {index,delta,id:route[index]}
 }
-function highlightNext(n,steps=0){
- const strip=$('lapLabels')
- const id=routeDestination(n,steps).id
- strip.querySelector('.nextStation')?.classList.remove('nextStation')
- if(id===at(n))return
- const col=trackerOrder().indexOf(id)
- // Revisited machines may have no empty cell until the new visit begins.
- const cells=Array.from(strip.children,row=>row.children[col])
- const cell=cells.find(el=>!el.className)||cells.at(-1)
- cell?.classList.add('nextStation')
-}
 function moveRoute(e){
  if(!drag?.route||drag.id!==e.pointerId)return
  drag.dx=clamp(e.clientX-drag.x,-3*cycleSeconds*scale(),3*cycleSeconds*scale())
- highlightNext(drag.n,routeSteps(drag.dx))
  let strip=$('future')
  if(strip)strip.style.transform='translateX('+drag.dx+'px)'
 }
@@ -1060,9 +1135,9 @@ function finishDrag(e,cancel){
  if(!drag||(e&&e.pointerId!==drag.id))return
  let g=drag;drag=null
  if(!g.route){save();draw();return}
+ if(e&&!cancel)g.dx=clamp(e.clientX-g.x,-3*cycleSeconds*scale(),3*cycleSeconds*scale())
  if(g.n!==slot()||!live()){belt();return}
  const d=cancel?0:routeSteps(g.dx)
- if(!d)highlightNext(g.n)
  commitRoute(d,g.dx)
 }
 function commitRoute(d,dx){
@@ -1189,12 +1264,14 @@ function livePage(){
 function displayedSlot(){return view??livePage()}
 function scheduleAdvance(n){
  clearTimeout(advanceTimer)
- const session=run,r=run.sets[n]
- if(!live()||(run.draft===n&&!r?.manual)||holding()||!upNext()||run.ready||view!=null||livePage()!==n||r?.value==null||!r.rating)return
- const delay=r.rating==='Good'?500:1800
+ const session=run,r=resultAt(n)
+ if(!live()||!r?.manual||holding()||!upNext()||run.ready||view!=null||livePage()!==n||r.value==null||!r.rating)return
+ const delay=r.rating==='Good'?750:1800
  advanceTimer=setTimeout(()=>{
-  if(holding()||run!==session||screen!=='work'||view!=null||slot()!==n||!upNext()||drag||modal.open)return
-  if(run.sets[n]!==r||r.value==null||!r.rating)return
+  if(!live()||run!==session||screen!=='work'||view!=null||slot()!==n||!upNext())return
+  if(drag||modal.open||$('work').classList.contains('swiping')){scheduleAdvance(n);return}
+  const latest=resultAt(n)
+  if(!latest?.manual||latest.value!==r.value||latest.rating!==r.rating)return
   run.preparedFor=n+1
   save()
   autoPage('both')
@@ -1226,7 +1303,7 @@ function panels(preview=null,browsing=view){
 const n=slot(),i=browsing??livePage(),k=preview??current(i),id=idOf(k),p=pref(k),r=preview?null:resultAt(i),type=types[id]
 const preparing=!holding()&&browsing==null&&i>n
 const head=machinePanel(i,preparing,preview,browsing)
-let body='',value=r?.value
+let body='',value=run.draft===i&&!preview?run.sets[i]?.value:r?.value
 if(isRep(k)||type==='breaks'){
  const breaks=type==='breaks',goal=r?.target??p.target,low=lowestRep(goal)
  const options=breaks?[0,1,2,3,4,5]:['<'+low,...Array.from({length:goal-low+1},(_,j)=>low+j),'>'+goal]
@@ -1234,7 +1311,7 @@ if(isRep(k)||type==='breaks'){
  const countButton=v=>{
   const chosen=selected===v
   const label=breaks&&v===5?'5+':escapeText(v)
-  const action=chosen?'clearCount('+i+')':'record('+JSON.stringify(v)+','+i+')'
+  const action=chosen&&run.sets[i]?.value!=null?'clearCount('+i+')':'record('+JSON.stringify(v)+','+i+')'
   const state=chosen?(breaks?'on':'on '+repColorClass(v,goal)):''
   return btn(escapeText(action),label,state,'aria-pressed="'+chosen+'"')
  }
@@ -1307,7 +1384,7 @@ track.setAttribute('aria-valuemax',live()?circuit().length:86400)
 belt();clock()
 }
 function swipeCommit(dx,dt,width){
-return Math.abs(dx)>=Math.min(80,width*.20)||(Math.abs(dx)>=30&&Math.abs(dx)/Math.max(1,dt)>.48)
+return Math.abs(dx)>=Math.min(56,width*.15)||(Math.abs(dx)>=22&&Math.abs(dx)/Math.max(1,dt)>.32)
 }
 function bindSwipe(root){
 let g=null,blockUntil=0
@@ -1317,18 +1394,20 @@ root.addEventListener?.('click',e=>{if(performance.now()<Math.max(blockUntil,tap
 root.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||drag||e.target?.closest?.('input'))return
  // A press released outside the page before capture may have left a pending gesture.
- if(g?.dir)return
+ if(g?.dir)end({pointerId:g.id},true)
  g={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,page:root.firstElementChild,w:root.clientWidth,dx:0}
 }
 root.onpointermove=e=>{
  if(!g||e.pointerId!==g.id)return
 
- if(g.page!==root.firstElementChild){g=null;return}
+ if(g.page!==root.firstElementChild){end(e,true);return}
  let dx=e.clientX-g.x,dy=e.clientY-g.y
  if(!g.dir){
-  if(Math.hypot(dx,dy)<9)return
-  if(Math.abs(dx)<Math.abs(dy)*1.2){g=null;return}
+  if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25){g=null;return}
+  if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy))return
   root.setPointerCapture(e.pointerId)
+  root.classList.add('swiping')
+  for(const animation of g.page.getAnimations())animation.cancel()
 
  }
   const dir=dx<0?1:-1
@@ -1358,6 +1437,7 @@ root.onpointermove=e=>{
 function end(e,cancel){
  if(!g||e.pointerId!==g.id)return
  const a=g;g=null
+ root.classList.remove('swiping')
 
  if(!a.dir)return
  blockUntil=performance.now()+300
@@ -1367,7 +1447,10 @@ function end(e,cancel){
  if(!cancel&&swipeCommit(a.dx,e.timeStamp-a.start,a.w)){if(a.browse)viewPage(a.target,a.dir,a.dx);else move(a.dir,a.dx);return}
  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)a.page.animate([{transform:'translateX('+a.dx+'px)'},{transform:'translateX(0)'}],{duration:140,easing:'ease-out'})
 }
-root.onpointerup=e=>end(e,false)
+root.onpointerup=e=>{
+ if(g&&g.id===e.pointerId&&g.dir&&Math.sign(e.clientX-g.x)===-g.dir)g.dx=clamp(e.clientX-g.x,-g.w,g.w)
+ end(e,false)
+}
 root.onpointercancel=e=>end(e,true)
 // Touch starts with implicit capture on the child. Its loss bubbles up
 // when the station takes capture, but the swipe is still in progress.
@@ -1419,8 +1502,8 @@ function rateIt(v,n=displayedSlot()){
  const k=current(n)
  if(types[idOf(k)]==='bike')return
  let r=keepSet(n,k)
- const shown=resultAt(n)
- r.rating=shown.rating===v?null:v;r.manual=true
+ r.rating=r.manual&&r.rating===v?null:v
+ r.manual=true
  if(r.autofilled)r.autofilled=false
  if(types[idOf(k)]==='distance'&&r.rating&&r.value==null)r.value=r.distanceTarget??bikeGoal(r.unit)
  save();draw()
@@ -1506,15 +1589,14 @@ function nextTarget(r){
 }
 function effortButtons(k,n){
  const r=resultAt(n)??{key:k,load:loadFor(k),target:pref(k).target,unit:db.unit}
- const earlier=loggedSets().some(a=>a.key===k&&a.n<n)
+ const laterChoice=loggedSets().some(a=>a.key===k&&a.n>n&&a.manual&&a.rating)
  return ['Easy','Good','Hard'].map(v=>{
-  const selected=r.rating===v
-  const target=selected&&v!=='Good'&&!earlier&&nextTarget(r)
+  const selected=r.rating===v&&(!!r.manual||n<slot())
+  const target=selected&&r.manual&&v!=='Good'&&!laterChoice&&nextTarget(r)
   let label=effortLabel(v),attrs='aria-pressed="'+selected+'"'
   if(target){
-   const direction=Math.sign(target.to-target.from)
    const value=escapeText(target.unit==='load'?loadText(k,target.to):target.to+' '+target.unit)
-   label='<span class="effortTarget"><svg class="effortArrow" aria-hidden="true" viewBox="0 0 24 24"><path transform="rotate('+(-45*direction)+' 12 12)" d="M3 12H21M14 5L21 12L14 19"/></svg>'+value+'</span>'
+   label='<span class="effortTarget"><small>Next time</small>'+value+'</span>'
    attrs+=' aria-label="Too '+v.toLowerCase()+', next workout '+value+'"'
   }
   return btn("rateIt('"+v+"',"+n+")",label,(v==='Hard'?'hard ':'')+(selected?'on':''),attrs)
@@ -1577,31 +1659,42 @@ function renderLap(n){
   rows[row]??=Array(size).fill('')
   rows[row][col]=tone
  }
+ const selected=displayedSlot(),selectedCol=columns.get(idOf(current(selected)))
+ let selectedRow
  const visits=[...(run.retained||[]),...Object.values(run.sets)]
  for(const r of visits.sort((a,b)=>a.n-b.n)){
   if(r.n>=n||skipped(r.n)||(!r.visited&&r.value==null))continue
+  if(r.n===selected&&r===run.sets[selected])selectedRow=counts[selectedCol]
   mark(idOf(r.key),['Easy','Good','Hard'].includes(r.rating)?r.rating:'done')
  }
- const id=at(n)
- mark(id,live()?'now':'held')
+ const id=idOf(current(n))
+ const active=live()&&!upNext()
+ if(selected===n)selectedRow=counts[columns.get(id)]
+ const rating=resultAt(n)?.rating
+ mark(id,active?'now':live()&&['Easy','Good','Hard'].includes(rating)?rating:'held')
+ // A future or skipped visit needs its own empty cell, never a completed one.
+ selectedRow??=counts[selectedCol]
+ rows[selectedRow]??=Array(size).fill('')
+ rows[selectedRow][selectedCol]+=' viewed'
  const [height,gap]=rows.length<=3?[5,3]:rows.length<=6?[4,2]:rows.length<=10?[3,1]:[2,1]
  const capacity=Math.floor((40+gap)/(height+gap))
- // A skipped machine can have fewer visits. Keep its current mark in view.
- const first=Math.max(0,Math.min(rows.length-capacity,counts[columns.get(id)]-1))
+ // Keep both markers visible even when their visits are many rows apart.
+ const activeRow=counts[columns.get(id)]-1
+ const first=Math.max(0,Math.min(rows.length-capacity,activeRow,selectedRow))
  const visible=rows.slice(first,first+capacity)
+ const last=Math.max(activeRow,selectedRow)
+ if(last>=first+capacity)visible[capacity-1]=rows[last]
  const strip=$('lapLabels'),resize=strip.childElementCount!==visible.length
  strip.style.setProperty('--mark-height',height+'px')
  strip.style.setProperty('--row-gap',gap+'px')
  strip.setAttribute('aria-label',stationName(current(n))+', visit '+counts[columns.get(id)])
  strip.innerHTML=visible.map(row=>'<div>'+row.map(tone=>'<i class="'+tone+'"></i>').join('')+'</div>').join('')
- highlightNext(n,drag?.route&&drag.n===n?routeSteps(drag.dx):0)
  const zone=$('lapJump')
  zone.setAttribute('aria-valuemax',size)
  if(drag?.tracker){
   for(const row of strip.children)row.children[columns.get(drag.station)]?.classList.add('aim')
  }else{
-  const selected=displayedSlot()
-  zone.setAttribute('aria-valuenow',columns.get(at(selected))+1)
+  zone.setAttribute('aria-valuenow',selectedCol+1)
   zone.setAttribute('aria-valuetext',title(current(selected)))
  }
  if(resize&&modal.open)positionPanel()
@@ -1617,7 +1710,7 @@ function belt(){
  if(view!=null)$('returnStation').textContent=title(current(livePage()))
  $('track').className=transition?'changing':''
  function segment(k,j,buffer=false){
-  const past=!buffer&&j<focus,active=!holding()&&!buffer&&j===focus,rest=!buffer&&j===n&&transition
+  const past=!buffer&&j<focus,active=live()&&!transition&&!buffer&&j===focus,rest=!buffer&&j===n&&transition
   const state=past?'past':active?'current':'later'
   const selected=!buffer&&view!=null&&view===j?' inspected':''
   const visible=active&&!transition
@@ -1720,8 +1813,12 @@ for(const r of sets){
  r.lap??=lapAt(r.n)
  r.stationTitle??=title(r.key)
 }
-let seen=new Set()
-for(let r of sets){let k=r.key;if(seen.has(k))continue;seen.add(k)
+// Only an explicit effort tap changes the next workout's target.
+const choicesByStation=new Map()
+for(const r of sets){
+ if(r.manual&&r.rating)choicesByStation.set(r.key,r)
+}
+for(const [k,r] of choicesByStation){
  const target=nextTarget(r)
  if(!target)continue
  if(target.unit==='load')pref(k).load=target.to
@@ -1784,6 +1881,8 @@ const valid=k=>typeof k==='string'&&catalog.some(([i])=>k===i+':0'||(choices[i]&
 const num=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 const load=v=>v===null||num(v,1,999)
 if(d.version!==4||!['mi','m','km'].includes(d.unit)||!Array.isArray(d.order)||!d.order.length||new Set(d.order).size!==d.order.length||!d.order.every(v=>Number.isSafeInteger(v)&&Object.hasOwn(machines,v)))throw Error()
+if(d.cycleSeconds!=null&&!num(d.cycleSeconds,minCycle,maxCycle))throw Error()
+d.cycleSeconds??=defaultCycle
 if(d.lastStart!=null&&!d.order.includes(d.lastStart))throw Error()
 if(d.excluded!=null&&(!Array.isArray(d.excluded)||d.excluded.length>=d.order.length||new Set(d.excluded).size!==d.excluded.length||!d.excluded.every(id=>d.order.includes(id))))throw Error()
 for(let [i,v] of Object.entries(d.modes))if(!valid(i+':'+v)||!num(v,0,1))throw Error()
